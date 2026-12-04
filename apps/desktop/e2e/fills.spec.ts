@@ -267,3 +267,45 @@ test('more fills: triangles, hexagons, wave shapes, flow, ripples, stipple', asy
   if (shots) await page.screenshot({ path: join(shots, 'fill-ripples.png') });
   await app.close();
 });
+
+test('motif rows: arcs in rows, whole or cut, previewed with the nib', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await dropFile(page, 'fill-only.svg');
+  const paths = async () =>
+    Number((await page.getByText(/\d+ paths · draw/).textContent())!.match(/(\d+) paths/)![1]);
+  const settle = () => expect(page.getByText('Updating…')).toHaveCount(0);
+  const field = (name: string) => page.getByRole('spinbutton', { name, exact: true });
+  await page.getByRole('tab', { name: 'Fill' }).click();
+
+  await page.getByLabel('Fill type').selectOption('motifs');
+  // Starts at a motif size you can see, not the 0.6 mm of line hatching.
+  await expect(field('Motif size')).toHaveValue('8');
+  await expect(field('Smallest')).toBeVisible();
+  await expect.poll(paths).toBeGreaterThan(2);
+  await settle();
+  const whole = await paths();
+
+  // Cutting motifs at the outline fills the edges too.
+  await page.getByLabel('Cut motifs at the outline').check();
+  await expect.poll(paths).toBeGreaterThan(whole);
+  await page.getByLabel('Cut motifs at the outline').uncheck();
+  await expect.poll(paths).toBe(whole);
+
+  // One size: no Smallest field.
+  await field('Sizes').fill('1');
+  await field('Sizes').press('Enter');
+  await expect(field('Smallest')).toHaveCount(0);
+
+  // The nib button turns on the parallel pen preview at the angle that makes crescents.
+  const nibButton = page.getByRole('button', { name: 'Preview with the nib at 0°' });
+  await nibButton.click();
+  await expect(page.getByLabel('Parallel pen')).toBeChecked();
+  await expect(nibButton).toHaveCount(0);
+  await page.getByLabel('Motif opens').selectOption('up');
+  await expect(page.getByRole('button', { name: 'Preview with the nib at 90°' })).toBeVisible();
+  await settle();
+  if (shots) await page.screenshot({ path: join(shots, 'fill-motifs.png') });
+  await app.close();
+});

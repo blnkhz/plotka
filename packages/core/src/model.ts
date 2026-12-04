@@ -32,7 +32,8 @@ export type FillType =
   | 'spiral'
   | 'ripples'
   | 'dots'
-  | 'stipple';
+  | 'stipple'
+  | 'motifs';
 
 export type FillSettings = {
   type: FillType;
@@ -67,7 +68,7 @@ export type FillSettings = {
   waveShape?: 'sine' | 'triangle' | 'square';
   /** Noise and flow: mm, the size of the bumps. */
   noiseScale?: number;
-  /** Noise, flow and stipple: picks the pattern; the same seed always gives the same result. */
+  /** Noise, flow, stipple and motif rows: picks the pattern; the same seed always gives the same result. */
   seed?: number;
   /** Waves and noise: allow amplitudes that make neighboring lines cross. */
   allowCross?: boolean;
@@ -77,6 +78,22 @@ export type FillSettings = {
   dashLength?: number;
   /** Dots and stipple: which way the dashes point, degrees; defaults to `angle`. */
   dashAngle?: number;
+  /** Motif rows (see MOTIF_DEFAULTS): which way the arcs open. */
+  motifFacing?: 'left' | 'right' | 'up' | 'down';
+  /** Motif rows: degrees of arc; 360 = full circles. */
+  motifSweep?: number;
+  /** Motif rows: % of the motif's size between neighbouring motifs. */
+  motifStep?: number;
+  /** Motif rows: how many motif sizes the rows choose from. */
+  sizeLevels?: number;
+  /** Motif rows: the smallest motif size, % of the spacing. */
+  sizeMin?: number;
+  /** Motif rows: the most a row moves sideways, % of its step. */
+  rowShift?: number;
+  /** Motif rows: % chance that a motif is drawn as a full circle. */
+  accents?: number;
+  /** Motif rows: clip motifs at the outline instead of drawing only whole ones. */
+  cutMotifs?: boolean;
 };
 
 /**

@@ -397,6 +397,29 @@ describe('project files (PROJ-1)', () => {
     expect(parseFill({ ...base, roundTurns: 'yes' })?.roundTurns).toBeUndefined();
   });
 
+  it('reads the motif rows settings back, and ignores bad ones', () => {
+    const motifs = {
+      type: 'motifs',
+      spacing: 8,
+      angle: 0,
+      inset: 0,
+      connect: false,
+      motifFacing: 'left',
+      motifSweep: 200,
+      motifStep: 35,
+      sizeLevels: 2,
+      sizeMin: 40,
+      rowShift: 0,
+      accents: 10,
+      seed: 7,
+      cutMotifs: true,
+    };
+    expect(parseFill(motifs)).toMatchObject(motifs);
+    const bad = parseFill({ ...motifs, motifFacing: 'sideways', sizeLevels: 'many' });
+    expect(bad?.motifFacing).toBeUndefined();
+    expect(bad?.sizeLevels).toBeUndefined();
+  });
+
   it('mergeDefaults keeps nested defaults and only same-type values', () => {
     expect(
       mergeDefaults({ a: 1, b: { c: true, d: 'x' } }, { a: 'no', b: { c: false }, z: 9 }),

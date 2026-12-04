@@ -42,8 +42,30 @@ layers** copies them (and the layer's speeds) to the others.
   (0 keeps them dots), pointing along **Dash angle**. Dashes give a sketchy, hatched texture.
   Each dash is still a pen lift, so they take a little longer to plot than dots.
 
-Hexagons, triangles and stipple look best sparser than line hatching, so switching to them
-raises the spacing to a starting value (4, 3 and 1 mm) if it's smaller.
+- **Motif rows**: rows of one repeated arc, stacked from the top of the shape down. Drawn with a
+  parallel pen, each arc becomes a crescent, for op-art rows of nested crescents.
+  - **Motif size**: the size (diameter) of the biggest motif. Each row is as tall as its motif.
+  - **Opens**: which way the arcs' open side faces. **Arc** is how much of a circle each one is:
+    180° is a half circle, 360° a full circle.
+  - **Step**: how far apart neighbouring motifs are, as a share of their size. Under 100% they
+    nest inside each other.
+  - **Sizes**: how many motif sizes the rows choose from, down to **Smallest** (a share of the
+    motif size). Neighbouring rows tend to share a size, so sizes come in bands. 1 makes every
+    row the same.
+  - **Row shift**: moves each row sideways at random, so the motifs don't line up in columns.
+  - **Accents**: the chance that a motif is drawn as a full circle instead. With a wide nib,
+    small circles come out as solid dots.
+  - **Seed** picks the sizes, shifts and accents. The same seed always gives the same rows.
+  - Only motifs that fit whole are drawn, so each row ends on a whole arc and the outline comes
+    out stepped. Tick **Cut motifs at the outline** to fill right up to the edge instead.
+
+  Each arc is drawn from its upper tip down. To see the crescents, preview with the parallel
+  pen: hold the nib at 0° for arcs opening left or right, 90° for up or down. The Fill tab has
+  a button that sets this. Crescents read best with a motif size about 4 to 6 times the nib
+  width (15 to 20 mm for a 3.8 mm nib).
+
+Hexagons, triangles, stipple and motif rows look best sparser than line hatching, so switching
+to them raises the spacing to a starting value (4, 3, 1 and 8 mm) if it's smaller.
 
 ## Settings
 

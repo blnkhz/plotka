@@ -203,9 +203,23 @@ export function parseFill(v: unknown): FillSettings | null | undefined {
     'strokeLength',
     'dashLength',
     'dashAngle',
+    'motifSweep',
+    'motifStep',
+    'sizeLevels',
+    'sizeMin',
+    'rowShift',
+    'accents',
   ] as const)
     if (isNum(v[k])) f[k] = v[k];
   if (typeof v['allowCross'] === 'boolean') f.allowCross = v['allowCross'];
+  if (typeof v['cutMotifs'] === 'boolean') f.cutMotifs = v['cutMotifs'];
+  if (
+    v['motifFacing'] === 'left' ||
+    v['motifFacing'] === 'right' ||
+    v['motifFacing'] === 'up' ||
+    v['motifFacing'] === 'down'
+  )
+    f.motifFacing = v['motifFacing'];
   if (v['waveShape'] === 'sine' || v['waveShape'] === 'triangle' || v['waveShape'] === 'square')
     f.waveShape = v['waveShape'];
   return f;
