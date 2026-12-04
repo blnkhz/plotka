@@ -293,6 +293,35 @@ test('motif rows: arcs in rows, whole or cut, previewed with the nib', async () 
   await page.getByLabel('Cut motifs at the outline').uncheck();
   await expect.poll(paths).toBe(whole);
 
+  // Shapes: an S-curve stands upright or lies down instead of opening a way; a circle has
+  // neither, and only arcs and chevrons have a sweep.
+  const motif = page.getByLabel('Motif shape');
+  await motif.selectOption('sCurve');
+  await expect(page.getByLabel('Motif lies')).toBeVisible();
+  await expect(page.getByLabel('Motif opens')).toHaveCount(0);
+  await expect(field('Arc')).toHaveCount(0);
+  await motif.selectOption('chevron');
+  await expect(field('Spread')).toBeVisible();
+  await motif.selectOption('circle');
+  await expect(page.getByLabel('Motif opens')).toHaveCount(0);
+  await expect(page.getByLabel('Motif lies')).toHaveCount(0);
+  await motif.selectOption('arc');
+  await expect(field('Arc')).toBeVisible();
+  await expect.poll(paths).toBe(whole);
+
+  // Accents: gaps leave motifs out; with no accents there's nothing to choose.
+  await field('Accents').fill('50');
+  await field('Accents').press('Enter');
+  await settle();
+  await page.getByLabel('Accent kind').selectOption('gap');
+  await expect.poll(paths).toBeLessThan(whole);
+  await settle();
+  const gapped = await paths();
+  await field('Accents').fill('0');
+  await field('Accents').press('Enter');
+  await expect(page.getByLabel('Accent kind')).toHaveCount(0);
+  await expect.poll(paths).toBeGreaterThan(gapped);
+
   // One size: no Smallest field.
   await field('Sizes').fill('1');
   await field('Sizes').press('Enter');

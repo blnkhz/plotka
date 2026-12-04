@@ -5,13 +5,23 @@ import { seededRandom } from '../transforms/random';
 import { insetArea } from './patterns';
 import { perlin } from './wavy';
 
-/** Which way an arc's open side points. */
+/** Which way a motif's open side points (an S-curve: right / left upright, up / down lying). */
 export type MotifFacing = 'left' | 'right' | 'up' | 'down';
+
+/** The repeated shape. */
+export type MotifShape = 'arc' | 'sCurve' | 'chevron' | 'circle';
+
+/**
+ * What an accent is: a full circle, a dot (a circle 40% the size, which a wide nib fills in),
+ * the motif at twice the size, a gap (left out), or a mix of all four.
+ */
+export type AccentKind = 'circle' | 'dot' | 'big' | 'gap' | 'mix';
 
 /** Motif rows settings when a fill doesn't have them yet. */
 export const MOTIF_DEFAULTS = {
+  motif: 'arc' as MotifShape,
   motifFacing: 'right' as MotifFacing,
-  /** Degrees of arc; 360 = full circles. */
+  /** Degrees: an arc's sweep (360 = a full circle), a chevron's opening. */
   motifSweep: 180,
   /** % of the row's motif size between neighbouring motifs. */
   motifStep: 40,
@@ -21,8 +31,9 @@ export const MOTIF_DEFAULTS = {
   sizeMin: 50,
   /** % of the step: the most a row moves sideways. */
   rowShift: 50,
-  /** % chance that a motif is drawn as a full circle. */
+  /** % chance that a motif is drawn as an accent. */
   accents: 5,
+  accentKind: 'circle' as AccentKind,
   seed: 1,
   cutMotifs: false,
 };
@@ -31,6 +42,8 @@ export type MotifOptions = {
   /** mm: the largest motif's size (its diameter). */
   spacing: number;
   inset: number;
+  /** Defaults to an arc. */
+  motif?: MotifShape;
   facing: MotifFacing;
   sweep: number;
   step: number;
@@ -38,6 +51,8 @@ export type MotifOptions = {
   sizeMin: number;
   rowShift: number;
   accents: number;
+  /** Defaults to a full circle. */
+  accentKind?: AccentKind;
   seed: number;
   cutMotifs: boolean;
 };
@@ -46,10 +61,17 @@ export type MotifOptions = {
 const MAX_MOTIFS = 100_000;
 /** Max chord error when sampling arcs, mm. */
 const ARC_TOLERANCE = 0.02;
+/** Longest straight piece checked for fitting inside the shape, mm. */
+const FIT_STEP = 0.25;
 /** How fast row sizes change from row to row (noise units per row). */
 const ROW_NOISE_STEP = 0.37;
+/** Accent sizes, as a share of the motif's. */
+// A dot's radius: about a nib width for motifs 4–6 nib widths across, so a flat nib fills it in.
+const DOT_SHARE = 0.4;
+const BIG_SHARE = 2;
+const MIX: readonly Exclude<AccentKind, 'mix'>[] = ['circle', 'dot', 'big', 'gap'];
 
-/** The direction (radians, y down) of an arc's middle: away from its open side. */
+/** The direction (radians, y down) of a motif's middle: away from its open side. */
 const BULGE: Record<MotifFacing, number> = {
   right: Math.PI,
   left: 0,
@@ -57,33 +79,81 @@ const BULGE: Record<MotifFacing, number> = {
   down: -Math.PI / 2,
 };
 
-/**
- * Arc points around c, radius r, `sweep` radians centered on direction `mid`, from its upper
- * tip.
- */
-function arc(c: Vec2, r: number, mid: number, sweep: number): Polyline {
-  const full = sweep >= 2 * Math.PI - 1e-9;
+/** Arc points around c, radius r, `sweep` radians centered on direction `mid`. */
+function arcPoints(c: Vec2, r: number, mid: number, sweep: number, closed: boolean): Vec2[] {
   const da = r > ARC_TOLERANCE ? 2 * Math.acos(1 - ARC_TOLERANCE / r) : Math.PI / 4;
-  const n = Math.max(full ? 12 : 4, Math.ceil(sweep / da));
+  const n = Math.max(closed ? 12 : 4, Math.ceil(sweep / da));
   const start = mid - sweep / 2;
   const points: Vec2[] = [];
-  const count = full ? n : n + 1;
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < (closed ? n : n + 1); i++) {
     const a = start + (sweep * i) / n;
     points.push({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
   }
-  // Start at the upper tip (the left one when level), so every arc is a downstroke.
+  return points;
+}
+
+/** Starts an open line at its upper end (the left one when level): a downstroke. */
+function downstroke(points: Vec2[]): Vec2[] {
   const a = points[0]!;
   const b = points[points.length - 1]!;
-  if (!full && (b.y < a.y - 1e-9 || (Math.abs(b.y - a.y) <= 1e-9 && b.x < a.x))) points.reverse();
-  return { points, closed: full };
+  return b.y < a.y - 1e-9 || (Math.abs(b.y - a.y) <= 1e-9 && b.x < a.x) ? points.reverse() : points;
+}
+
+const circle = (c: Vec2, r: number): Polyline => ({
+  points: arcPoints(c, r, 0, 2 * Math.PI, true),
+  closed: true,
+});
+
+/**
+ * One motif centered on c, `r` across from its middle to its edge, its bulge (or an S-curve's
+ * top half's bulge) pointing along `mid`. Open motifs start at their upper end.
+ */
+function motif(shape: MotifShape, c: Vec2, r: number, mid: number, sweep: number): Polyline {
+  if (shape === 'circle' || (shape === 'arc' && sweep >= 2 * Math.PI - 1e-9)) return circle(c, r);
+  if (shape === 'arc')
+    return { points: downstroke(arcPoints(c, r, mid, sweep, false)), closed: false };
+  if (shape === 'chevron') {
+    // The arc's two tips and its middle, joined straight: a chevron inscribed in the arc.
+    const at = (a: number) => ({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
+    const half = Math.min(sweep, 2 * Math.PI - 0.01) / 2;
+    return { points: downstroke([at(mid - half), at(mid), at(mid + half)]), closed: false };
+  }
+  // S-curve: two half circles of half the radius, end to end through c, bulging opposite ways:
+  // the first toward `mid` (upright and opening right, the top half bulges left, like an S).
+  // `along` runs from the first end through c to the other.
+  const along = { x: Math.cos(mid - Math.PI / 2), y: Math.sin(mid - Math.PI / 2) };
+  const h = r / 2;
+  const first = arcPoints({ x: c.x - along.x * h, y: c.y - along.y * h }, h, mid, Math.PI, false);
+  const second = arcPoints(
+    { x: c.x + along.x * h, y: c.y + along.y * h },
+    h,
+    mid + Math.PI,
+    Math.PI,
+    false,
+  );
+  // The first half runs from c out to its end, the second from c on: turn the first round.
+  return { points: downstroke([...first.reverse(), ...second.slice(1)]), closed: false };
+}
+
+/** Points along a line no more than FIT_STEP apart, for checking it fits inside the shape. */
+function* fitSamples(l: Polyline): Generator<Vec2> {
+  const pts = l.closed ? [...l.points, l.points[0]!] : l.points;
+  yield pts[0]!;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / FIT_STEP);
+    for (let k = 1; k <= n; k++)
+      yield { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
+  }
 }
 
 /**
- * Motif rows: rows of one repeated arc stacked from the top of the shape down. Each row's motif
- * size comes from smooth noise along the rows, rounded to a few sizes, so sizes come in bands;
- * rows shift sideways at random, and some motifs become full circles (accents). Only motifs
- * that fit whole are drawn, unless `cutMotifs`. Same seed, same rows.
+ * Motif rows: rows of one repeated motif (an arc by default) stacked from the top of the shape
+ * down. Each row's motif size comes from smooth noise along the rows, rounded to a few sizes, so
+ * sizes come in bands; rows shift sideways at random, and some motifs become accents (a circle,
+ * a dot, a big motif or a gap). Only motifs that fit whole are drawn, unless `cutMotifs`. Same
+ * seed, same rows.
  */
 export function motifFill(region: FillRegion, o: MotifOptions): Polyline[] {
   if (!(o.spacing > 0)) return [];
@@ -102,9 +172,15 @@ export function motifFill(region: FillRegion, o: MotifOptions): Polyline[] {
     }
   // Grown a hair, so motifs that just touch the outline count as inside.
   const tester = new ShapeTester(offsetShape(area, 1e-3), o.spacing);
+  const fits = (l: Polyline) => {
+    for (const p of fitSamples(l)) if (!tester.contains(p)) return false;
+    return true;
+  };
   const seed = Math.round(o.seed);
   const noise = perlin(seed);
   const rnd = seededRandom(seed * 4099 + 11);
+  const shape = o.motif ?? 'arc';
+  const kind = o.accentKind ?? 'circle';
   const levels = Math.max(1, Math.round(o.sizeLevels));
   const smallest = Math.min(Math.max(o.sizeMin, 1), 100) / 100;
   const sweep = (Math.min(Math.max(o.sweep, 1), 360) * Math.PI) / 180;
@@ -130,10 +206,18 @@ export function motifFill(region: FillRegion, o: MotifOptions): Polyline[] {
     for (let j = first; ; j++) {
       const cx = j * step + shift;
       if (cx - r > maxX || motifs.length >= MAX_MOTIFS) break;
+      const c = { x: cx, y: cy };
       const accent = accentChance > 0 && rnd() < accentChance;
-      const m = arc({ x: cx, y: cy }, r, mid, accent ? 2 * Math.PI : sweep);
-      if (o.cutMotifs) motifs.push(m);
-      else if (m.points.every((p) => tester.contains(p))) motifs.push(m);
+      // A mix draws its kind only for accents, so other seeds' rows stay as they were.
+      const as = accent ? (kind === 'mix' ? MIX[Math.floor(rnd() * MIX.length)]! : kind) : null;
+      if (as === 'gap') continue;
+      const m =
+        as === 'circle'
+          ? circle(c, r)
+          : as === 'dot'
+            ? circle(c, r * DOT_SHARE)
+            : motif(shape, c, as === 'big' ? r * BIG_SHARE : r, mid, sweep);
+      if (o.cutMotifs || fits(m)) motifs.push(m);
     }
     y += size;
   }

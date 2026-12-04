@@ -34,13 +34,28 @@ overlapping crescents, with a stepped outline and the odd accent.
   note gives the nib angle that turns the arcs into crescents (0° for arcs opening left or
   right, 90° for up or down).
 
+## More motifs and accents (done)
+
+- `motif`: arc, S-curve, chevron or circle, all built in the arc's frame and turned by the
+  facing. The S-curve is two half circles of half the radius meeting at the center, the top
+  half bulging the arc's way (an S when opening right); turned half round it's the same S, so
+  the Fill tab offers only upright or on its side. The chevron joins the arc's tips and middle
+  with straight lines, so `motifSweep` sets its spread.
+- `accentKind`: full circle (default, the first version's accent), dot, big (the motif at twice
+  the size), gap (left out) or a mix. A mix draws one more random number only for accents, so
+  seeds with other kinds keep their rows.
+- A dot is a circle 40% of the motif's size. For motifs 4–6 nib widths across, its radius is
+  then about a nib width, so a flat nib fills it in; much smaller and the nib smears it into a
+  dash.
+- Whole-motif checks sample every line every 0.25 mm, so a chevron's straight arms can't cut
+  across a concave corner between their points.
+
 ## Later
 
 - Keep stroke direction: an option for the path optimiser not to reverse a layer's lines, so a
   parallel pen starts every arc at the same tip (where the ink pools).
 - Noise outline: each row's start and end from 1D noise, so a plain rectangle grows a stepped
   silhouette without drawing one.
-- More motifs (S-curve, chevron, dot) and more accent kinds (a bigger arc, a gap).
 - Per-row sweep and facing variation.
 - A scatter transform: seeded dropout and size variation for each copy that Tile and
   Tessellate make.

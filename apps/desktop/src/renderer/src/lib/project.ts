@@ -220,6 +220,18 @@ export function parseFill(v: unknown): FillSettings | null | undefined {
     v['motifFacing'] === 'down'
   )
     f.motifFacing = v['motifFacing'];
+  const motif = v['motif'];
+  if (motif === 'arc' || motif === 'sCurve' || motif === 'chevron' || motif === 'circle')
+    f.motif = motif;
+  const accentKind = v['accentKind'];
+  if (
+    accentKind === 'circle' ||
+    accentKind === 'dot' ||
+    accentKind === 'big' ||
+    accentKind === 'gap' ||
+    accentKind === 'mix'
+  )
+    f.accentKind = accentKind;
   if (v['waveShape'] === 'sine' || v['waveShape'] === 'triangle' || v['waveShape'] === 'square')
     f.waveShape = v['waveShape'];
   return f;

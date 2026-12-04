@@ -3,7 +3,9 @@ import {
   maxWavyAmplitude,
   MOTIF_DEFAULTS,
   WAVY_DEFAULTS,
+  type AccentKind,
   type MotifFacing,
+  type MotifShape,
   type FillSettings,
   type FillType,
   type LayerPlacement,
@@ -676,34 +678,69 @@ function MotifFields({
   const nib = useStore((s) => s.view.nib);
   const setView = useStore((s) => s.setView);
   const v = { ...MOTIF_DEFAULTS, ...fill };
-  const nibAngle = crescentNibAngle(v.motifFacing);
+  const shape = v.motif;
+  const nibAngle = shape === 'circle' ? 0 : crescentNibAngle(v.motifFacing);
   // 0° and 180° (or 90° and 270°) are the same nib, turned round.
   const nibMatches = (((nib.angle - nibAngle) % 180) + 180) % 180 === 0;
   return (
     <>
-      <Row label="Opens">
+      <Row label="Motif">
         <select
-          aria-label="Motif opens"
-          value={v.motifFacing}
-          onChange={(e) => setFill({ motifFacing: e.target.value as MotifFacing })}
+          aria-label="Motif shape"
+          value={shape}
+          onChange={(e) => setFill({ motif: e.target.value as MotifShape })}
         >
-          <option value="right">Right</option>
-          <option value="left">Left</option>
-          <option value="up">Up</option>
-          <option value="down">Down</option>
+          <option value="arc">Arc</option>
+          <option value="sCurve">S-curve</option>
+          <option value="chevron">Chevron</option>
+          <option value="circle">Circle</option>
         </select>
       </Row>
-      <Row label="Arc">
-        <NumberField
-          value={v.motifSweep}
-          min={10}
-          max={360}
-          step={10}
-          suffix="°"
-          title="How much of a circle each motif is: 180° a half circle, 360° a full one"
-          onChange={(motifSweep) => setFill({ motifSweep })}
-        />
-      </Row>
+      {shape === 'sCurve' ? (
+        // An S turned half round is the same S: only upright or lying differ.
+        <Row label="Lies">
+          <select
+            aria-label="Motif lies"
+            value={v.motifFacing === 'up' || v.motifFacing === 'down' ? 'up' : 'right'}
+            onChange={(e) => setFill({ motifFacing: e.target.value as MotifFacing })}
+          >
+            <option value="right">Upright</option>
+            <option value="up">On its side</option>
+          </select>
+        </Row>
+      ) : (
+        shape !== 'circle' && (
+          <Row label="Opens">
+            <select
+              aria-label="Motif opens"
+              value={v.motifFacing}
+              onChange={(e) => setFill({ motifFacing: e.target.value as MotifFacing })}
+            >
+              <option value="right">Right</option>
+              <option value="left">Left</option>
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+            </select>
+          </Row>
+        )
+      )}
+      {(shape === 'arc' || shape === 'chevron') && (
+        <Row label={shape === 'arc' ? 'Arc' : 'Spread'}>
+          <NumberField
+            value={v.motifSweep}
+            min={10}
+            max={360}
+            step={10}
+            suffix="°"
+            title={
+              shape === 'arc'
+                ? 'How much of a circle each motif is: 180° a half circle, 360° a full one'
+                : 'How far round a circle the arms reach: 180° makes a right angle, more closes it up'
+            }
+            onChange={(motifSweep) => setFill({ motifSweep })}
+          />
+        </Row>
+      )}
       <Row label="Step">
         <NumberField
           value={v.motifStep}
@@ -757,10 +794,26 @@ function MotifFields({
           max={100}
           step={1}
           suffix="%"
-          title="The chance that a motif is drawn as a full circle instead. With a wide nib, small circles become dots."
+          title="The chance that a motif is drawn as an accent instead"
           onChange={(accents) => setFill({ accents })}
         />
       </Row>
+      {v.accents > 0 && (
+        <Row label="Accent">
+          <select
+            aria-label="Accent kind"
+            title="What an accent is. With a wide nib, dots come out solid."
+            value={v.accentKind}
+            onChange={(e) => setFill({ accentKind: e.target.value as AccentKind })}
+          >
+            <option value="circle">Full circle</option>
+            <option value="dot">Dot</option>
+            <option value="big">Big motif</option>
+            <option value="gap">Gap</option>
+            <option value="mix">A mix</option>
+          </select>
+        </Row>
+      )}
       <SeedField fill={fill} setFill={setFill} />
       <Row label="">
         <label
@@ -777,7 +830,8 @@ function MotifFields({
       </Row>
       {!(nib.on && nibMatches) && (
         <p className={styles.muted}>
-          With a parallel pen held at {nibAngle}°, each arc becomes a crescent.{' '}
+          With a parallel pen held at {nibAngle}°,{' '}
+          {shape === 'arc' ? 'each arc becomes a crescent' : 'the strokes swell and thin'}.{' '}
           <button onClick={() => setView({ nib: { ...nib, on: true, angle: nibAngle } })}>
             Preview with the nib at {nibAngle}°
           </button>

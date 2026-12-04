@@ -145,6 +145,7 @@ export function fillRegion(region: FillRegion, f: FillSettings, center?: Vec2): 
       return motifFill(region, {
         spacing,
         inset: f.inset,
+        motif: f.motif ?? MOTIF_DEFAULTS.motif,
         facing: f.motifFacing ?? MOTIF_DEFAULTS.motifFacing,
         sweep: f.motifSweep ?? MOTIF_DEFAULTS.motifSweep,
         step: f.motifStep ?? MOTIF_DEFAULTS.motifStep,
@@ -152,6 +153,7 @@ export function fillRegion(region: FillRegion, f: FillSettings, center?: Vec2): 
         sizeMin: f.sizeMin ?? MOTIF_DEFAULTS.sizeMin,
         rowShift: f.rowShift ?? MOTIF_DEFAULTS.rowShift,
         accents: f.accents ?? MOTIF_DEFAULTS.accents,
+        accentKind: f.accentKind ?? MOTIF_DEFAULTS.accentKind,
         seed: f.seed ?? MOTIF_DEFAULTS.seed,
         cutMotifs: !!f.cutMotifs,
       });

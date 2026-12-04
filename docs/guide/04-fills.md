@@ -42,19 +42,27 @@ layers** copies them (and the layer's speeds) to the others.
   (0 keeps them dots), pointing along **Dash angle**. Dashes give a sketchy, hatched texture.
   Each dash is still a pen lift, so they take a little longer to plot than dots.
 
-- **Motif rows**: rows of one repeated arc, stacked from the top of the shape down. Drawn with a
-  parallel pen, each arc becomes a crescent, for op-art rows of nested crescents.
+- **Motif rows**: rows of one repeated motif, stacked from the top of the shape down. Drawn with
+  a parallel pen, arcs become crescents, for op-art rows of nested crescents.
+  - **Motif**: an **Arc**, an **S-curve** (two half circles bulging opposite ways), a
+    **Chevron** or a **Circle**.
   - **Motif size**: the size (diameter) of the biggest motif. Each row is as tall as its motif.
-  - **Opens**: which way the arcs' open side faces. **Arc** is how much of a circle each one is:
-    180° is a half circle, 360° a full circle.
+  - **Opens**: which way an arc's or chevron's open side faces. An S-curve stands **Upright** or
+    lies **On its side** instead.
+  - **Arc** (arcs): how much of a circle each one is: 180° is a half circle, 360° a full circle.
+    **Spread** (chevrons): how far round a circle the arms reach. 180° makes a right angle;
+    more closes the chevron up, less flattens it.
   - **Step**: how far apart neighbouring motifs are, as a share of their size. Under 100% they
     nest inside each other.
   - **Sizes**: how many motif sizes the rows choose from, down to **Smallest** (a share of the
     motif size). Neighbouring rows tend to share a size, so sizes come in bands. 1 makes every
     row the same.
   - **Row shift**: moves each row sideways at random, so the motifs don't line up in columns.
-  - **Accents**: the chance that a motif is drawn as a full circle instead. With a wide nib,
-    small circles come out as solid dots.
+  - **Accents**: the chance that a motif is drawn as an accent instead, and **Accent** what
+    that is: a **Full circle**, a **Dot** (a circle 40% the size, which a wide nib fills in solid),
+    a **Big motif** (twice the size, spilling over the rows around it), a **Gap** (left out),
+    or **A mix** of all four. A big motif is only drawn where all of it fits in the shape,
+    unless motifs are cut at the outline.
   - **Seed** picks the sizes, shifts and accents. The same seed always gives the same rows.
   - Only motifs that fit whole are drawn, so each row ends on a whole arc and the outline comes
     out stepped. Tick **Cut motifs at the outline** to fill right up to the edge instead.

@@ -48,8 +48,8 @@ been tried on a real Windows PC yet: [testers wanted](#install).
   !["Plotka, Anno Domini, minimum" in the Gothic for a parallel pen, a 3.8 mm nib at 40°, with the nib preview](docs/screenshots/pen-gothic.png)
 
 - Fills: lines (or a zigzag), crosshatch, triangles, hexagons, waves (smooth, zigzag, square),
-  noise, flow, concentric, spiral, ripples, dots, stipple and motif rows (nested arcs that a
-  parallel pen turns into crescents), with spacing from the fill color;
+  noise, flow, concentric, spiral, ripples, dots, stipple and motif rows (arcs, S-curves,
+  chevrons or circles in rows, which a parallel pen turns into crescents), with spacing from the fill color;
   keep the pen down between lines, with rounded turns; shapes on top hide the ones underneath,
   like in the file
 

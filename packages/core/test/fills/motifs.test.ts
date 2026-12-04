@@ -48,6 +48,13 @@ const bounds = (l: Polyline) => {
 };
 /** The center of an arc's circle: its tips are a diameter apart for a 180° arc. */
 const radius = (l: Polyline) => {
+  if (l.closed) {
+    // A ring: the mean distance from its middle (its bounds miss the samples' gaps).
+    const c = l.points.reduce((s, p) => ({ x: s.x + p.x, y: s.y + p.y }), { x: 0, y: 0 });
+    c.x /= l.points.length;
+    c.y /= l.points.length;
+    return l.points.reduce((s, p) => s + Math.hypot(p.x - c.x, p.y - c.y), 0) / l.points.length;
+  }
   const b = bounds(l);
   return (b.maxY - b.minY) / 2;
 };
@@ -164,5 +171,129 @@ describe('motif rows', () => {
     });
     expect(lines.length).toBeGreaterThan(10);
     expect(MOTIF_DEFAULTS.motifSweep).toBe(180);
+  });
+
+  describe('shapes', () => {
+    const one = (o: Partial<MotifOptions>) => fill({ step: 200, ...o })[0]!;
+    const dist = (p: Vec2, q: Vec2) => Math.hypot(p.x - q.x, p.y - q.y);
+
+    it('an S-curve: two half circles through the middle, bulging opposite ways', () => {
+      const s = one({ motif: 'sCurve' });
+      const b = bounds(s);
+      expect(s.closed).toBe(false);
+      // Upright: as tall as the motif, half as wide, from top to bottom.
+      expect(b.maxY - b.minY).toBeCloseTo(10, 3);
+      expect(b.maxX - b.minX).toBeCloseTo(5, 1);
+      const top = s.points[0]!;
+      const end = s.points.at(-1)!;
+      expect(top.y).toBeCloseTo(b.minY, 6);
+      expect(end.y).toBeCloseTo(b.maxY, 6);
+      // Ends in line, through the middle; the top half bulges left, the bottom one right.
+      expect(top.x).toBeCloseTo(end.x, 6);
+      const c = { x: top.x, y: (top.y + end.y) / 2 };
+      expect(s.points.some((p) => dist(p, c) < 1e-9)).toBe(true);
+      const upper = s.points.filter((p) => p.y < c.y - 0.1);
+      const lower = s.points.filter((p) => p.y > c.y + 0.1);
+      expect(upper.every((p) => p.x <= c.x + 1e-9)).toBe(true);
+      expect(lower.every((p) => p.x >= c.x - 1e-9)).toBe(true);
+      // Lying: as wide as the motif.
+      const lying = bounds(one({ motif: 'sCurve', facing: 'up' }));
+      expect(lying.maxX - lying.minX).toBeCloseTo(10, 3);
+      expect(lying.maxY - lying.minY).toBeCloseTo(5, 1);
+    });
+
+    it("a chevron: the arc's tips and middle joined straight, its opening from the sweep", () => {
+      const v = one({ motif: 'chevron' });
+      expect(v.points).toHaveLength(3);
+      const [a, apex, b] = v.points as [Vec2, Vec2, Vec2];
+      // Opens right: the apex 5 mm left of the tips, which are 10 mm apart.
+      expect(a.y).toBeLessThan(b.y);
+      expect(b.y - a.y).toBeCloseTo(10, 6);
+      expect(a.x - apex.x).toBeCloseTo(5, 6);
+      // A wider sweep: the tips curl back past the apex's line.
+      const wide = one({ motif: 'chevron', sweep: 270 });
+      const w = wide.points as [Vec2, Vec2, Vec2];
+      expect(w[0].x).toBeGreaterThan(w[1].x);
+      expect(dist(w[0], w[2])).toBeCloseTo(10 * Math.SQRT1_2, 3);
+    });
+
+    it("a circle motif: closed rings the motif's size", () => {
+      const rings = fill({ motif: 'circle' });
+      expect(rings.every((r) => r.closed)).toBe(true);
+      expect(radius(rings[0]!)).toBeCloseTo(5, 2);
+    });
+
+    it('whole chevrons stay inside a concave shape, between their points too', () => {
+      // An L: chevrons near the inner corner must not cut across it.
+      const L: FillRegion = {
+        outer: [
+          [
+            { x: 0, y: 0 },
+            { x: 20, y: 0 },
+            { x: 20, y: 20 },
+            { x: 60, y: 20 },
+            { x: 60, y: 40 },
+            { x: 0, y: 40 },
+          ],
+        ],
+        fillRule: 'nonzero',
+      };
+      const vs = fill({ motif: 'chevron', step: 20, rowShift: 100, seed: 5 }, L);
+      expect(vs.length).toBeGreaterThan(5);
+      for (const v of vs)
+        for (let i = 1; i < v.points.length; i++)
+          for (let t = 0; t <= 1; t += 0.05) {
+            const p = v.points[i - 1]!;
+            const q = v.points[i]!;
+            const m = { x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t };
+            expect(shapeContains(L.outer, m) || m.x <= 20 + 1e-3 || m.y >= 20 - 1e-3).toBe(true);
+          }
+    });
+  });
+
+  describe('accent kinds', () => {
+    const big = rect(0, 0, 300, 300);
+    const all = (accentKind: MotifOptions['accentKind'], o: Partial<MotifOptions> = {}) =>
+      fill({ accents: 100, accentKind, ...o }, big);
+
+    it('dots: circles 40% of the motif size', () => {
+      const dots = all('dot', { sizeLevels: 1 });
+      expect(dots.every((d) => d.closed)).toBe(true);
+      for (const d of dots.slice(0, 20)) expect(radius(d)).toBeCloseTo(2, 2);
+    });
+
+    it('big: the motif at twice the size', () => {
+      const arcs = all('big', { sizeLevels: 1 });
+      expect(arcs.length).toBeGreaterThan(0);
+      for (const a of arcs) {
+        expect(a.closed).toBe(false);
+        expect(radius(a)).toBeCloseTo(10, 2);
+      }
+    });
+
+    it('gaps: left out', () => {
+      expect(all('gap')).toEqual([]);
+      const some = fill({ accents: 30, accentKind: 'gap' }, big).length;
+      expect(some).toBeLessThan(fill({ accents: 0 }, big).length);
+      expect(some).toBeGreaterThan(0);
+    });
+
+    it('a mix uses every kind', () => {
+      const mixed = all('mix', { sizeLevels: 1 });
+      const radii = new Set(
+        mixed.map((m) =>
+          m.closed ? `circle ${radius(m).toFixed(2)}` : `arc ${radius(m).toFixed(2)}`,
+        ),
+      );
+      expect(radii).toEqual(new Set(['circle 5.00', 'circle 2.00', 'arc 10.00']));
+      // Gaps too: fewer motifs than without accents.
+      expect(mixed.length).toBeLessThan(fill({ accents: 0, sizeLevels: 1 }, big).length);
+    });
+
+    it('full circles stay the default, with the same rows as before for a seed', () => {
+      expect(fill({ accents: 20, seed: 9 })).toEqual(
+        fill({ accents: 20, seed: 9, accentKind: 'circle' }),
+      );
+    });
   });
 });

@@ -78,9 +78,11 @@ export type FillSettings = {
   dashLength?: number;
   /** Dots and stipple: which way the dashes point, degrees; defaults to `angle`. */
   dashAngle?: number;
-  /** Motif rows (see MOTIF_DEFAULTS): which way the arcs open. */
+  /** Motif rows (see MOTIF_DEFAULTS): the repeated shape. */
+  motif?: 'arc' | 'sCurve' | 'chevron' | 'circle';
+  /** Motif rows: which way the motifs open (an S-curve: left / right upright, up / down lying). */
   motifFacing?: 'left' | 'right' | 'up' | 'down';
-  /** Motif rows: degrees of arc; 360 = full circles. */
+  /** Motif rows: degrees of arc (360 = full circles), or a chevron's opening. */
   motifSweep?: number;
   /** Motif rows: % of the motif's size between neighbouring motifs. */
   motifStep?: number;
@@ -90,8 +92,10 @@ export type FillSettings = {
   sizeMin?: number;
   /** Motif rows: the most a row moves sideways, % of its step. */
   rowShift?: number;
-  /** Motif rows: % chance that a motif is drawn as a full circle. */
+  /** Motif rows: % chance that a motif is drawn as an accent. */
   accents?: number;
+  /** Motif rows: what an accent is (a full circle by default). */
+  accentKind?: 'circle' | 'dot' | 'big' | 'gap' | 'mix';
   /** Motif rows: clip motifs at the outline instead of drawing only whole ones. */
   cutMotifs?: boolean;
 };

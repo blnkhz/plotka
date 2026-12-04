@@ -404,6 +404,7 @@ describe('project files (PROJ-1)', () => {
       angle: 0,
       inset: 0,
       connect: false,
+      motif: 'chevron',
       motifFacing: 'left',
       motifSweep: 200,
       motifStep: 35,
@@ -411,11 +412,20 @@ describe('project files (PROJ-1)', () => {
       sizeMin: 40,
       rowShift: 0,
       accents: 10,
+      accentKind: 'mix',
       seed: 7,
       cutMotifs: true,
     };
     expect(parseFill(motifs)).toMatchObject(motifs);
-    const bad = parseFill({ ...motifs, motifFacing: 'sideways', sizeLevels: 'many' });
+    const bad = parseFill({
+      ...motifs,
+      motif: 'star',
+      motifFacing: 'sideways',
+      sizeLevels: 'many',
+      accentKind: 'confetti',
+    });
+    expect(bad?.motif).toBeUndefined();
+    expect(bad?.accentKind).toBeUndefined();
     expect(bad?.motifFacing).toBeUndefined();
     expect(bad?.sizeLevels).toBeUndefined();
   });
