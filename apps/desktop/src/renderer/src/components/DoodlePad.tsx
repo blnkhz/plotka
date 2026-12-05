@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeKey } from '../lib/useThemeKey';
 import {
   isDoodleShape,
+  MAX_DOODLE_NOISE,
   moveItem,
   primitiveStroke,
   strokeNear,
@@ -118,8 +119,13 @@ export function DoodlePad() {
     [doodles, editing],
   );
   const shapes = useMemo(() => strokes.map((s) => itemShape(s, settings)), [strokes, settings]);
+  // The count is of the clean curves or lines: noise only cuts them into fine pieces.
+  const clean = useMemo(
+    () => (settings.noise ? strokes.map((s) => processItem(s, { ...settings, noise: 0 })) : null),
+    [strokes, settings],
+  );
   // Placed shapes aren't fitted, so they don't count towards "strokes → curves".
-  const segmentCount = processed.reduce(
+  const segmentCount = (clean ?? processed).reduce(
     (n, p, i) =>
       n +
       (!p || itemStrokes(strokes[i]!).every((s) => s.exact)
@@ -642,6 +648,21 @@ export function DoodlePad() {
                 onChange={(e) => setDoodleSettings({ smoothing: Number(e.target.value) })}
               />
               <span className={styles.muted}>{settings.smoothing}</span>
+            </Row>
+            <Row label="Noise">
+              <input
+                type="range"
+                aria-label="Noise"
+                title="Let the lines wander, like a shaky hand: how far they move, in mm. Outlines and their fills move together."
+                min={0}
+                max={MAX_DOODLE_NOISE}
+                step={0.1}
+                value={settings.noise ?? 0}
+                onChange={(e) => setDoodleSettings({ noise: Number(e.target.value) })}
+              />
+              <span className={styles.muted}>
+                {settings.noise ? `${settings.noise} mm` : 'off'}
+              </span>
             </Row>
             <Row label="">
               <label className={styles.check} title="Don't round off sharp turns">

@@ -20,7 +20,7 @@ drag on the artboard to place it (hold ⇧ to keep it even), or click for a 30 m
 is selected, so you can drag it where you want it or ⇧-click another shape to combine them.
 
 Placed shapes stay exact: **Style**, **Smoothing** and **Keep sharp corners** only change what you
-drew by hand.
+drew by hand. **Noise** roughens them too.
 
 ## Combining shapes
 
@@ -47,6 +47,12 @@ Your strokes are kept as drawn, so you can change these at any time:
   into straight segments with as few corners as possible.
 - **Smoothing**: from 0 (as drawn) to 100 (very smooth). Higher values remove more of the hand
   wobble and give fewer curves or corners.
+- **Noise**: lets every line wander, like a shaky hand or rough paper, by up to this many mm
+  (off by default). It works on everything in the doodle, placed shapes and combined shapes
+  too, after smoothing, so a perfect rectangle can come out hand-drawn. Lines that meet still
+  meet and fills follow their outlines, because the whole doodle shares one noise pattern; the
+  same drawing always wobbles the same way. Moving a shape gives it a different wobble. With
+  noise, curves are drawn as fine straight segments.
 - **Keep sharp corners**: corners you drew stay sharp instead of being rounded off.
 - **Close shapes when the ends meet**: a stroke that ends near where it started becomes a
   closed shape.

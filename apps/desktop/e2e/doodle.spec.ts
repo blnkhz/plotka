@@ -37,6 +37,15 @@ test('doodle, turn it into vectors, then tile it', async () => {
   if (shots) await page.screenshot({ path: join(shots, 'doodle-lines.png') });
   await page.getByRole('button', { name: 'Curves' }).click();
 
+  // Noise: the lines wander, but the count stays that of the clean curves.
+  const counted = await page.getByText(/2 strokes → \d+ curves/).textContent();
+  await expect(page.getByText('off', { exact: true })).toBeVisible();
+  await page.getByLabel('Noise').fill('3');
+  await expect(page.getByText('3 mm', { exact: true })).toBeVisible();
+  await expect(page.getByText(counted!)).toBeVisible();
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-noise.png') });
+  await page.getByLabel('Noise').fill('0');
+
   await page.getByRole('button', { name: 'Use drawing' }).click();
   await expect(page.getByRole('button', { name: 'Edit doodle…' })).toBeVisible();
 

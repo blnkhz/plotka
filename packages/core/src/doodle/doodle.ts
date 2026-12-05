@@ -8,6 +8,7 @@ import {
   type Shape,
 } from '../geometry/polygon';
 import { bezierPoint, fitCubics, simplifyLines, type Cubic } from './fit';
+import { wobble } from '../geometry/wobble';
 
 /** A freehand stroke as drawn, in mm on the doodle artboard. */
 export type DoodleStroke = {
@@ -44,6 +45,12 @@ export type DoodleSettings = {
   fillClosed: boolean;
   /** With fillClosed: also draw the outline of filled shapes. Off = fill only. */
   keepOutlines: boolean;
+  /**
+   * How far smooth noise moves the lines about, mm (0 = off, up to 10). One noise field for the
+   * whole doodle, applied after smoothing and combining, so outlines that meet still meet and
+   * fills follow their outlines.
+   */
+  noise: number;
 };
 
 export const defaultDoodleSettings = (): DoodleSettings => ({
@@ -53,7 +60,33 @@ export const defaultDoodleSettings = (): DoodleSettings => ({
   closeGap: 3,
   fillClosed: false,
   keepOutlines: true,
+  noise: 0,
 });
+
+/** Largest doodle noise, mm. */
+export const MAX_DOODLE_NOISE = 10;
+/** Doodle noise: points every this many mm, so straight lines bend too. */
+const NOISE_STEP = 0.5;
+
+/**
+ * A processed path moved about by the doodle's noise. Curves become fine straight segments
+ * (bent curves aren't curves any more); the noise field is the same everywhere, so a path
+ * gets the same bends wherever it's drawn from.
+ */
+function roughen(p: DoodlePath, amount: number): DoodlePath {
+  // Bumps a few times wider than they're tall, but never tiny.
+  const scale = Math.max(6, amount * 4);
+  const shake = (lines: Vec2[][]) =>
+    wobble(lines, amount, scale, NOISE_STEP).map((l) => simplifyLines(l, SHAPE_TOLERANCE));
+  if (p.kind === 'shape')
+    return {
+      ...p,
+      rings: shake(p.rings.map((r) => [...r, r[0]!])).map((r) => r.slice(0, -1)),
+    };
+  const pts = p.kind === 'lines' ? p.points : rings(p)[0]!;
+  const [moved] = shake([p.closed ? [...pts, pts[0]!] : pts]);
+  return { kind: 'lines', points: p.closed ? moved!.slice(0, -1) : moved!, closed: p.closed };
+}
 
 /** A processed stroke: straight segments or cubic curves through the smoothed path. */
 export type DoodlePath =
@@ -256,6 +289,13 @@ export function itemShape(item: DoodleItem, s: DoodleSettings): Shape | null {
 
 /** Turns one doodle item into a clean vector path (null if nothing is left of it). */
 export function processItem(item: DoodleItem, s: DoodleSettings): DoodlePath | null {
+  const p = processClean(item, s);
+  const noise = Math.min(Math.max(s.noise ?? 0, 0), MAX_DOODLE_NOISE);
+  return p && noise > 0 ? roughen(p, noise) : p;
+}
+
+/** `processItem` without the noise. */
+function processClean(item: DoodleItem, s: DoodleSettings): DoodlePath | null {
   if (!isDoodleShape(item)) return processStroke(item, s);
   const out = (itemShape(item, s) ?? [])
     .map((r) => {
