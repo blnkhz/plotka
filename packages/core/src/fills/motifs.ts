@@ -34,6 +34,8 @@ export const MOTIF_DEFAULTS = {
   /** % chance that a motif is drawn as an accent. */
   accents: 5,
   accentKind: 'circle' as AccentKind,
+  /** % : how far noise may pull each row's ends in (0 = rows run to the outline). */
+  raggedEdges: 0,
   seed: 1,
   cutMotifs: false,
 };
@@ -53,6 +55,8 @@ export type MotifOptions = {
   accents: number;
   /** Defaults to a full circle. */
   accentKind?: AccentKind;
+  /** % (0 = off, the default): noise pulls each row's two ends in by up to this share. */
+  raggedEdges?: number;
   seed: number;
   cutMotifs: boolean;
 };
@@ -65,6 +69,12 @@ const ARC_TOLERANCE = 0.02;
 const FIT_STEP = 0.25;
 /** How fast row sizes change from row to row (noise units per row). */
 const ROW_NOISE_STEP = 0.37;
+/** How fast ragged row ends change from row to row (noise units per row). */
+const EDGE_NOISE_STEP = 0.5;
+/** Most of a row's width that each end can lose, at 100% ragged edges. */
+const EDGE_MAX_SHARE = 0.45;
+/** About the 5th–95th percentile of the 1D noise: stretched to [0, 1] for row ends. */
+const EDGE_NOISE_SPREAD = 0.6;
 /** Accent sizes, as a share of the motif's. */
 // A dot's radius: about a nib width for motifs 4–6 nib widths across, so a flat nib fills it in.
 const DOT_SHARE = 0.4;
@@ -152,7 +162,8 @@ function* fitSamples(l: Polyline): Generator<Vec2> {
  * Motif rows: rows of one repeated motif (an arc by default) stacked from the top of the shape
  * down. Each row's motif size comes from smooth noise along the rows, rounded to a few sizes, so
  * sizes come in bands; rows shift sideways at random, and some motifs become accents (a circle,
- * a dot, a big motif or a gap). Only motifs that fit whole are drawn, unless `cutMotifs`. Same
+ * a dot, a big motif or a gap). Only motifs that fit whole are drawn, unless `cutMotifs`. With
+ * `raggedEdges`, noise pulls each row's ends in, so even a rectangle gets a stepped outline. Same
  * seed, same rows.
  */
 export function motifFill(region: FillRegion, o: MotifOptions): Polyline[] {
@@ -188,6 +199,13 @@ export function motifFill(region: FillRegion, o: MotifOptions): Polyline[] {
   const stepShare = Math.max(o.step, 1) / 100;
   const shiftShare = Math.min(Math.max(o.rowShift, 0), 100) / 100;
   const accentChance = Math.min(Math.max(o.accents, 0), 100) / 100;
+  const ragged = (Math.min(Math.max(o.raggedEdges ?? 0, 0), 100) / 100) * EDGE_MAX_SHARE;
+  /** Noise for one end of row k, stretched to about [0, 1]. */
+  const edge = (k: number, side: number) =>
+    Math.min(
+      Math.max((noise(k * EDGE_NOISE_STEP + 10.5, 2.5 + 2 * side) / EDGE_NOISE_SPREAD + 1) / 2, 0),
+      1,
+    );
 
   const motifs: Polyline[] = [];
   let y = minY;
@@ -203,22 +221,42 @@ export function motifFill(region: FillRegion, o: MotifOptions): Polyline[] {
     // On a grid from the paper's origin, moved by the row's random shift.
     const shift = rnd() * shiftShare * step;
     const first = Math.floor((minX - r - shift) / step);
+    // The row's motifs, before ragged ends trim them. Gaps stay in as undrawn motifs, so a gap
+    // at a row's end doesn't move its edge. `inside`: the center is in the shape (cut motifs
+    // centered outside only add pieces at the outline and don't count toward the row's width).
+    const row: { m: Polyline; cx: number; draw: boolean; inside: boolean }[] = [];
     for (let j = first; ; j++) {
       const cx = j * step + shift;
-      if (cx - r > maxX || motifs.length >= MAX_MOTIFS) break;
+      if (cx - r > maxX || motifs.length + row.length >= MAX_MOTIFS) break;
       const c = { x: cx, y: cy };
       const accent = accentChance > 0 && rnd() < accentChance;
       // A mix draws its kind only for accents, so other seeds' rows stay as they were.
       const as = accent ? (kind === 'mix' ? MIX[Math.floor(rnd() * MIX.length)]! : kind) : null;
-      if (as === 'gap') continue;
+      if (as === 'gap' && ragged === 0) continue;
       const m =
         as === 'circle'
           ? circle(c, r)
           : as === 'dot'
             ? circle(c, r * DOT_SHARE)
             : motif(shape, c, as === 'big' ? r * BIG_SHARE : r, mid, sweep);
-      if (o.cutMotifs || fits(m)) motifs.push(m);
+      const draw = as !== 'gap';
+      if (o.cutMotifs) row.push({ m, cx, draw, inside: ragged === 0 || tester.contains(c) });
+      else if (fits(m)) row.push({ m, cx, draw, inside: true });
     }
+    // Ragged ends: noise pulls each end in from the outermost motif centered inside. An end
+    // that isn't pulled in keeps the cut pieces beyond it.
+    let lo = -Infinity;
+    let hi = Infinity;
+    const inside = ragged > 0 ? row.filter((e) => e.inside) : [];
+    if (inside.length) {
+      const a = inside[0]!.cx;
+      const b = inside[inside.length - 1]!.cx;
+      const dl = (b - a) * ragged * edge(k, 0);
+      const dr = (b - a) * ragged * edge(k, 1);
+      if (dl > 0) lo = a + dl - 1e-9;
+      if (dr > 0) hi = b - dr + 1e-9;
+    }
+    for (const e of row) if (e.draw && e.cx >= lo && e.cx <= hi) motifs.push(e.m);
     y += size;
   }
   return o.cutMotifs ? clipPolylinesToShape(motifs, area, 'inside') : motifs;

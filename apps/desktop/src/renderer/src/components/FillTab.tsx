@@ -829,6 +829,17 @@ function MotifFields({
           </select>
         </Row>
       )}
+      <Row label="Ragged ends">
+        <NumberField
+          value={v.raggedEdges}
+          min={0}
+          max={100}
+          step={5}
+          suffix="%"
+          title="Pull each row's ends in by a smoothly varying amount, so even a rectangle gets a stepped outline. 0: rows run to the outline."
+          onChange={(raggedEdges) => setFill({ raggedEdges })}
+        />
+      </Row>
       <SeedField fill={fill} setFill={setFill} />
       <Row label="">
         <label

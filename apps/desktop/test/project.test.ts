@@ -416,6 +416,7 @@ describe('project files (PROJ-1)', () => {
       accentKind: 'mix',
       seed: 7,
       cutMotifs: true,
+      raggedEdges: 60,
     };
     expect(parseFill(motifs)).toMatchObject(motifs);
     const bad = parseFill({

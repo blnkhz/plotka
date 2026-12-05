@@ -296,4 +296,81 @@ describe('motif rows', () => {
       );
     });
   });
+
+  describe('ragged ends', () => {
+    const key = (l: Polyline) =>
+      l.points.map((p) => `${p.x.toFixed(6)},${p.y.toFixed(6)}`).join(' ');
+    /** Each row's leftmost and rightmost motif's left edge, by row top. */
+    const rowEnds = (ls: Polyline[]) => {
+      const rows = new Map<number, [number, number]>();
+      for (const l of ls) {
+        const b = bounds(l);
+        const y = Math.round(b.minY);
+        const e = rows.get(y);
+        rows.set(y, e ? [Math.min(e[0], b.minX), Math.max(e[1], b.minX)] : [b.minX, b.minX]);
+      }
+      return rows;
+    };
+    const tall = rect(0, 0, 200, 300);
+
+    it('off by default: 0 gives the same rows as no setting', () => {
+      expect(fill({ raggedEdges: 0, accents: 10, seed: 3 })).toEqual(
+        fill({ accents: 10, seed: 3 }),
+      );
+    });
+
+    it('pulls row ends in by varying amounts, keeping the rest of each row', () => {
+      const full = fill({ seed: 2 }, tall);
+      const ragged = fill({ seed: 2, raggedEdges: 100 }, tall);
+      expect(ragged.length).toBeLessThan(full.length);
+      // Only motifs from the full rows, the same way round.
+      const keys = new Set(full.map(key));
+      for (const l of ragged) expect(keys.has(key(l))).toBe(true);
+      // Every row keeps some motifs; its ends vary from row to row.
+      const fullEnds = rowEnds(full);
+      const ends = rowEnds(ragged);
+      expect(ends.size).toBe(fullEnds.size);
+      const lefts = new Set([...ends.values()].map(([l]) => l.toFixed(3)));
+      const rights = new Set([...ends.values()].map(([, r]) => r.toFixed(3)));
+      expect(lefts.size).toBeGreaterThan(5);
+      expect(rights.size).toBeGreaterThan(5);
+      // Each end moves in by at most 45% of the row's width, plus up to one step (4 mm) to the
+      // next motif.
+      for (const [y, [l, r]] of ends) {
+        const [fl, fr] = fullEnds.get(y)!;
+        expect(l - fl).toBeLessThanOrEqual(0.45 * (fr - fl) + 4 + 1e-6);
+        expect(fr - r).toBeLessThanOrEqual(0.45 * (fr - fl) + 4 + 1e-6);
+      }
+    });
+
+    it('more ragged pulls in further', () => {
+      const some = fill({ seed: 2, raggedEdges: 30 }, tall).length;
+      const lots = fill({ seed: 2, raggedEdges: 90 }, tall).length;
+      expect(lots).toBeLessThan(some);
+    });
+
+    it('same seed, same edge; another seed, another', () => {
+      const a = fill({ seed: 4, raggedEdges: 70 }, tall);
+      expect(fill({ seed: 4, raggedEdges: 70 }, tall)).toEqual(a);
+      expect(fill({ seed: 5, raggedEdges: 70 }, tall)).not.toEqual(a);
+    });
+
+    it('cut motifs: some rows still reach the outline, all inside it', () => {
+      const cut = fill({ seed: 2, raggedEdges: 60, cutMotifs: true }, tall);
+      const pts = cut.flatMap((l) => l.points);
+      expect(pts.every((p) => p.x >= -1e-6 && p.x <= 200 + 1e-6)).toBe(true);
+      expect(pts.some((p) => p.x < 1e-3)).toBe(true);
+      expect(cut.length).toBeLessThan(fill({ seed: 2, cutMotifs: true }, tall).length);
+    });
+
+    it('a gap at the end of a row does not move the edge', () => {
+      // Rows don't shift (rowShift 0), so gaps only leave motifs out of the same ragged rows.
+      const plain = fill({ seed: 6, raggedEdges: 60 }, tall);
+      const gaps = fill({ seed: 6, raggedEdges: 60, accents: 30, accentKind: 'gap' }, tall);
+      const keys = new Set(plain.map(key));
+      for (const l of gaps) expect(keys.has(key(l))).toBe(true);
+      expect(gaps.length).toBeLessThan(plain.length);
+      expect(gaps.length).toBeGreaterThan(plain.length * 0.5);
+    });
+  });
 });

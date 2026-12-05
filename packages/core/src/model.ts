@@ -98,6 +98,8 @@ export type FillSettings = {
   accentKind?: 'circle' | 'dot' | 'big' | 'gap' | 'mix';
   /** Motif rows: clip motifs at the outline instead of drawing only whole ones. */
   cutMotifs?: boolean;
+  /** Motif rows: % of each row's width that noise may pull its ends in by (0 = off). */
+  raggedEdges?: number;
 };
 
 /**

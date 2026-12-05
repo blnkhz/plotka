@@ -63,7 +63,11 @@ layers** copies them (and the layer's speeds) to the others.
     a **Big motif** (twice the size, spilling over the rows around it), a **Gap** (left out),
     or **A mix** of all four. A big motif is only drawn where all of it fits in the shape,
     unless motifs are cut at the outline.
-  - **Seed** picks the sizes, shifts and accents. The same seed always gives the same rows.
+  - **Ragged ends** pulls each row's ends in by an amount that varies smoothly from row to
+    row, so even a plain rectangle gets a stepped silhouette. At 100% an end can move in by
+    almost half the row. 0% (the default) runs every row to the outline. With **Cut motifs at
+    the outline**, rows whose end isn't pulled in still run right to the edge.
+  - **Seed** picks the sizes, shifts, accents and ragged ends. The same seed always gives the same rows.
   - Only motifs that fit whole are drawn, so each row ends on a whole arc and the outline comes
     out stepped. Tick **Cut motifs at the outline** to fill right up to the edge instead.
 

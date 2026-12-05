@@ -58,10 +58,21 @@ overlapping crescents, with a stepped outline and the odd accent.
   simplify and closed-start rotation already keep direction.
 - Fill tab: a checkbox under Speed, and a button in the motif fields that turns it on.
 
+## Ragged ends (done)
+
+- `raggedEdges` % (0 = off, the default). Each row's two ends are pulled in from the
+  outermost motifs centered inside the shape, each by noise along the rows (its own noise
+  line per end, stretched so the 5th–95th percentile spans 0–1) times up to 45% of the row's
+  width at 100%. Motifs whose centers fall outside the new ends are dropped.
+- Accents still draw their random numbers for every motif, and gaps still count toward the
+  row's width, so turning ragged ends on only removes motifs, never moves the others.
+- With cut motifs, an end the noise doesn't pull in keeps the cut pieces past it, so some rows
+  still reach the outline.
+- The trim is per row, from the row's outermost motifs: a row split in two by a concave shape
+  or a hole is trimmed at its two outer ends only.
+
 ## Later
 
-- Noise outline: each row's start and end from 1D noise, so a plain rectangle grows a stepped
-  silhouette without drawing one.
 - Per-row sweep and facing variation.
 - A scatter transform: seeded dropout and size variation for each copy that Tile and
   Tessellate make.

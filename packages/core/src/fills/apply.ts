@@ -154,6 +154,7 @@ export function fillRegion(region: FillRegion, f: FillSettings, center?: Vec2): 
         rowShift: f.rowShift ?? MOTIF_DEFAULTS.rowShift,
         accents: f.accents ?? MOTIF_DEFAULTS.accents,
         accentKind: f.accentKind ?? MOTIF_DEFAULTS.accentKind,
+        raggedEdges: f.raggedEdges ?? MOTIF_DEFAULTS.raggedEdges,
         seed: f.seed ?? MOTIF_DEFAULTS.seed,
         cutMotifs: !!f.cutMotifs,
       });

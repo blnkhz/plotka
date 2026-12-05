@@ -322,6 +322,18 @@ test('motif rows: arcs in rows, whole or cut, previewed with the nib', async () 
   await expect(page.getByLabel('Accent kind')).toHaveCount(0);
   await expect.poll(paths).toBeGreaterThan(gapped);
 
+  // Ragged ends pull rows in from the outline: fewer motifs, back to all of them at 0.
+  await settle();
+  const noAccents = await paths();
+  await field('Ragged ends').fill('80');
+  await field('Ragged ends').press('Enter');
+  await expect.poll(paths).toBeLessThan(noAccents);
+  await settle();
+  if (shots) await page.screenshot({ path: join(shots, 'fill-motifs-ragged.png') });
+  await field('Ragged ends').fill('0');
+  await field('Ragged ends').press('Enter');
+  await expect.poll(paths).toBe(noAccents);
+
   // One size: no Smallest field.
   await field('Sizes').fill('1');
   await field('Sizes').press('Enter');

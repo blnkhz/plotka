@@ -209,6 +209,7 @@ export function parseFill(v: unknown): FillSettings | null | undefined {
     'sizeMin',
     'rowShift',
     'accents',
+    'raggedEdges',
   ] as const)
     if (isNum(v[k])) f[k] = v[k];
   if (typeof v['allowCross'] === 'boolean') f.allowCross = v['allowCross'];
