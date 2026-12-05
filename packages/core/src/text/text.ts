@@ -5,7 +5,8 @@ import { ornateGlyph } from './blackletter-ornate';
 import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-gothic';
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
-import { THREAD_CAP, threadGlyph } from './thread';
+import { strokeOutline } from '../geometry/polygon';
+import { THREAD_CAP, THREAD_OUTLINE_WIDTH, threadGlyph, threadOutlineGlyph } from './thread';
 
 /**
  * LATER-6: single-stroke text in the Hershey fonts, and gothic hands drawn for a parallel pen.
@@ -68,23 +69,33 @@ export type NibFont = keyof typeof NIB_FONTS;
 /**
  * Connected fonts: every glyph's first stroke runs along the baseline from (0, 0) to
  * (advance, 0), so a line of text is drawn as one stroke. Units: capitals `capHeight` tall.
+ * With `outline`, a line of text is instead the outline of a band that wide along the glyphs'
+ * lines (their loops opened, so it's one shape).
  */
-const CONNECTED_FONTS = {
+const CONNECTED_FONTS: Record<
+  'thread' | 'threadOutline',
+  {
+    name: string;
+    glyph: (ch: string) => StrokeGlyph | undefined;
+    capHeight: number;
+    lineHeight: number;
+    outline?: number;
+  }
+> = {
   thread: {
     name: 'Thread (connected)',
     glyph: threadGlyph,
     capHeight: THREAD_CAP,
     lineHeight: 12.5,
   },
-} satisfies Record<
-  string,
-  {
-    name: string;
-    glyph: (ch: string) => StrokeGlyph | undefined;
-    capHeight: number;
-    lineHeight: number;
-  }
->;
+  threadOutline: {
+    name: 'Thread outline (connected)',
+    glyph: threadOutlineGlyph,
+    capHeight: THREAD_CAP,
+    lineHeight: 12.5,
+    outline: THREAD_OUTLINE_WIDTH,
+  },
+};
 export type ConnectedFont = keyof typeof CONNECTED_FONTS;
 export const isConnectedFont = (f: string): f is ConnectedFont => Object.hasOwn(CONNECTED_FONTS, f);
 export const isNibFont = (f: string): f is NibFont => Object.hasOwn(NIB_FONTS, f);
@@ -246,6 +257,25 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
     let x = o.align === 'center' ? (width - w) / 2 : o.align === 'right' ? width - w : 0;
     // Capitals' top at the row's top (Hershey y −12 → 0).
     const top = r * lineH - m.capTop * s;
+    const outline = isConnectedFont(o.font) ? CONNECTED_FONTS[o.font].outline : undefined;
+    if (outline) {
+      // The outline of a band along every glyph's lines and the baseline under the row.
+      const start = x;
+      const band: Vec2[][] = [];
+      for (const g of chars) {
+        for (const st of g.strokes)
+          band.push(st.map((p) => ({ x: x + p.x * s, y: top + p.y * s })));
+        x += g.advance * s + gap;
+      }
+      if (chars.length)
+        band.push([
+          { x: start, y: top },
+          { x: x - gap, y: top },
+        ]);
+      for (const ring of strokeOutline(band, outline * s, Math.min(0.01, outline * s * 0.02)))
+        lines.push({ points: ring, closed: true });
+      return;
+    }
     if (isConnectedFont(o.font)) {
       // One stroke along the row: each glyph's first stroke picks up where the last one ended.
       const row: Vec2[] = [];

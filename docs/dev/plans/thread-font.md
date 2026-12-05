@@ -26,7 +26,23 @@ sans instead of the wobbly hand-drawn one.
 - Offered in the Text style list after the Hershey styles as "Thread (connected)"; saved in
   projects like the others.
 
+## Thread outline
+
+The user's reference was outlined lettering (each glyph one closed contour), so there's an
+outline style too: "Thread outline (connected)".
+
+- `openLoops` (`text/route.ts`) turns a glyph's lines into a tree: Kruskal, baseline first,
+  then shortest lines, so the lines left out (one per loop) are the longest. Each is cut back
+  from its busier end until its new end is at least two band widths from every other line (and
+  from the node it left), leaving a gap. A line that never gets clear is dropped.
+- The layout grows the row's tree lines (plus the baseline under the whole row, so letter
+  spacing is bridged) into a band 0.42 units wide (6% of the capital height), round-ended,
+  with Clipper's open-path offset (`strokeOutline` in `geometry/polygon.ts`), and draws the
+  band's rings as closed lines. Letters and figures give one ring per line of text (tested).
+
 ## Later
+
+- A weight setting for the outline (the band width).
 
 - More characters (accented letters drawn, not stripped).
 - Joins at the x-height for lowercase, like a connected script, as a second style.

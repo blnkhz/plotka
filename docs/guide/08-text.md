@@ -3,7 +3,8 @@
 Plotters draw text best with single-stroke lettering: each letter is a line the pen draws once,
 instead of an outline that has to be filled. The app has six such styles, from the classic
 Hershey fonts: **Sans**, **Sans bold**, **Serif**, **Serif italic**, **Script** and **Gothic**.
-**Thread (connected)** joins every letter of a line into one stroke (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
+**Thread (connected)** joins every letter of a line into one stroke, and **Thread outline
+(connected)** draws the same letters as one outlined band (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
 "parallel pen"), are drawn for a flat-nibbed pen (see below).
 
 ## Adding text
@@ -12,7 +13,7 @@ Click **+ Add text** under the layers (it works with no file open too). A text l
 the top left of the margins and the Fill tab shows its settings:
 
 - **Text**: type it here; new lines start new lines.
-- **Style**: one of the eleven fonts.
+- **Style**: one of the twelve fonts.
 - **Size**: the height of capital letters, in mm.
 - **Line spacing** and **Letter spacing**: room between lines (in % of the normal) and extra
   room between letters (in mm).
@@ -34,7 +35,15 @@ dashes, the top dot of a colon and the bar of a question mark, are drawn as shor
 their own. The dots on i and j sit on their stems, so they stay joined. **Letter spacing**
 lengthens the line between letters.
 
-Thread has the printable ASCII characters (as the Hershey styles do); others are drawn as "?".
+**Thread outline (connected)** draws the same letters as the outline of a band (about 6% of
+the capital height wide) running along the baseline and through every letter, so each line of
+text is one closed outline. Where a stroke would close a loop, as in o, a or the arch of n, it
+stops short and leaves a small gap, as hand-drawn outline lettering does; otherwise the outline
+would need a second line inside each loop. The baseline is never broken. At small sizes the two
+sides of the band come close: with a 0.3 mm pen, keep capitals above about 7 mm.
+
+Both Thread styles have the printable ASCII characters (as the Hershey styles do); others are
+drawn as "?".
 
 ## Gothic hands for a parallel pen
 

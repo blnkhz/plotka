@@ -11,6 +11,7 @@ import {
   TEXT_FONTS,
   processDocument,
   threadGlyph,
+  threadOutlineGlyph,
   textLayer,
   withTexts,
   type PlotDocument,
@@ -83,6 +84,7 @@ describe('blackletter for a parallel pen', () => {
     expect(TEXT_FONTS.map((f) => f.id)).toEqual([
       ...HERSHEY_FONTS.map((f) => f.id),
       'thread',
+      'threadOutline',
       'blackletter',
       'blackletterOrnate',
       'penGothic',
@@ -305,5 +307,52 @@ describe('Thread, a connected font', () => {
     expect(threadGlyph(':')!.strokes).toHaveLength(2);
     expect(threadGlyph('"')!.strokes).toHaveLength(3);
     expect(layoutText('a:b', { font: 'thread', size: 7 }).lines).toHaveLength(2);
+  });
+});
+
+describe('Thread outline', () => {
+  const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  it('is offered after Thread', () => {
+    const ids = TEXT_FONTS.map((f) => f.id);
+    expect(ids.indexOf('threadOutline')).toBe(ids.indexOf('thread') + 1);
+    expect(TEXT_FONTS.find((f) => f.id === 'threadOutline')?.name).toBe(
+      'Thread outline (connected)',
+    );
+  });
+
+  it('a line of letters and figures is one closed outline, each letter too', () => {
+    const all = layoutText(ALNUM, { font: 'threadOutline', size: 7 });
+    expect(all.lines).toHaveLength(1);
+    expect(all.lines[0]!.closed).toBe(true);
+    for (const ch of ALNUM)
+      expect(layoutText(ch, { font: 'threadOutline', size: 7 }).lines, ch).toHaveLength(1);
+    expect(layoutText('ab\ncd', { font: 'threadOutline', size: 7 }).lines).toHaveLength(2);
+  });
+
+  it('the band is about 6% of the capital height wide, around the strokes', () => {
+    const size = 14;
+    const t = layoutText('I', { font: 'threadOutline', size });
+    const b = bounds(t.lines);
+    const w = (0.42 / 7) * size;
+    // The I's stem (7 tall) on its stretch of baseline, grown by half the band all round.
+    expect(b.minY).toBeCloseTo(-w / 2, 1);
+    expect(b.maxY).toBeCloseTo(size + w / 2, 1);
+    // The ends of the baseline are round, half a band past the line's ends.
+    expect(b.minX).toBeCloseTo(-w / 2, 1);
+    expect(b.maxX).toBeCloseTo(t.width + w / 2, 1);
+  });
+
+  it('loops are opened, but never the baseline', () => {
+    // o: the bowl is cut back from where it meets the baseline; the baseline stays whole.
+    const g = threadOutlineGlyph('o')!;
+    const onBase = g.strokes.filter((l) => l.every((p) => Math.abs(p.y) < 1e-9));
+    const covered = onBase.reduce((s, l) => s + Math.abs(l[l.length - 1]!.x - l[0]!.x), 0);
+    expect(covered).toBeCloseTo(g.advance);
+    // The bowl's lines don't close: their ends stay apart.
+    const bowl = g.strokes.filter((l) => !onBase.includes(l));
+    const ends = bowl.flatMap((l) => [l[0]!, l[l.length - 1]!]);
+    const shared = (p: { x: number; y: number }) =>
+      ends.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6).length;
+    expect(ends.some((p) => shared(p) === 1 && Math.abs(p.y) > 0.5)).toBe(true);
   });
 });

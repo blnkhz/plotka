@@ -1,6 +1,6 @@
 import type { Vec2 } from '../geometry/vec2';
 import type { StrokeGlyph } from './blackletter';
-import { routeStrokes } from './route';
+import { openLoops, routeStrokes } from './route';
 
 /**
  * Thread: a monoline sans whose letters all stand on one line along the baseline, so a whole
@@ -281,6 +281,35 @@ export function threadGlyph(ch: string): StrokeGlyph | undefined {
   const strokes = routeStrokes(lines, start, end);
   const out = { advance, strokes };
   cache.set(ch, out);
+  return out;
+}
+
+/**
+ * Thread outline: the width of the band each Thread line becomes, in units (capitals 7 tall).
+ */
+export const THREAD_OUTLINE_WIDTH = 0.42;
+
+const treeCache = new Map<string, StrokeGlyph>();
+
+/**
+ * Thread for the outline style: the glyph's lines with every loop opened, so the band along
+ * them has one outline. The baseline from (0, 0) to (advance, 0) is among them and is never
+ * opened.
+ */
+export function threadOutlineGlyph(ch: string): StrokeGlyph | undefined {
+  const hit = treeCache.get(ch);
+  if (hit) return hit;
+  const def = DEFS[ch];
+  if (!def) return undefined;
+  const advance = def.w + 2 * SIDE;
+  const base = [
+    { x: 0, y: 0 },
+    { x: advance, y: 0 },
+  ];
+  const lines = def.lines.map((l) => l.map((p) => ({ x: p.x + SIDE, y: p.y })));
+  // Two band widths apart: a clear gap between the outlines either side.
+  const out = { advance, strokes: openLoops(lines, [base], THREAD_OUTLINE_WIDTH * 2) };
+  treeCache.set(ch, out);
   return out;
 }
 

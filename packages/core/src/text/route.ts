@@ -300,3 +300,78 @@ export function routeStrokes(lines: Vec2[][], start: Vec2, end: Vec2): Vec2[][] 
   }
   return out;
 }
+
+/** The distance from p to segment a–b. */
+function segDist(p: Vec2, a: Vec2, b: Vec2): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.min(Math.max(((p.x - a.x) * dx + (p.y - a.y) * dy) / len2, 0), 1) : 0;
+  return Math.hypot(a.x + dx * t - p.x, a.y + dy * t - p.y);
+}
+
+/**
+ * The drawing with every loop opened, so a thick stroke along it has one outline per connected
+ * part (no holes). Lines in `keep` (the baseline) are never opened. For each loop, the longest
+ * line that closes it is cut back from one end until its new end is at least `clear` from every
+ * other line, leaving a gap; a line that never gets that far is left out.
+ */
+export function openLoops(lines: Vec2[][], keep: Vec2[][], clear: number): Vec2[][] {
+  const all = [...keep, ...lines].filter((l) => l.length > 1);
+  const { nodePts, edges } = buildGraph(all);
+  // Which edges lie along a kept line: their middles are on it.
+  const kept = edges.map((e) => {
+    const mid = e.points[Math.floor(e.points.length / 2)]!;
+    const m =
+      e.points.length === 2
+        ? { x: (e.points[0]!.x + e.points[1]!.x) / 2, y: (e.points[0]!.y + e.points[1]!.y) / 2 }
+        : mid;
+    return keep.some((l) => l.some((a, i) => i + 1 < l.length && segDist(m, a, l[i + 1]!) < EPS));
+  });
+  // Kruskal: kept lines first, then the shortest; the edges left out close loops.
+  const parent = nodePts.map((_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i]!)));
+  const order = edges
+    .map((_, i) => i)
+    .sort((a, b) => Number(kept[b]) - Number(kept[a]) || edges[a]!.length - edges[b]!.length);
+  const inTree = new Array<boolean>(edges.length).fill(false);
+  for (const i of order) {
+    const ra = find(edges[i]!.a);
+    const rb = find(edges[i]!.b);
+    if (ra !== rb) {
+      parent[ra] = rb;
+      inTree[i] = true;
+    }
+  }
+  const out: Vec2[][] = edges.filter((_, i) => inTree[i]).map((e) => e.points);
+  edges.forEach((e, i) => {
+    if (inTree[i]) return;
+    // Cut back from the end at the busier node (where the loop closes onto other lines).
+    const deg = (n: number) => edges.filter((f) => f.a === n || f.b === n).length;
+    const pts = deg(e.a) > deg(e.b) ? [...e.points].reverse() : e.points;
+    const tip = nodePts[deg(e.a) > deg(e.b) ? e.a : e.b]!;
+    const others = edges.filter((_, j) => j !== i);
+    const farEnough = (p: Vec2) =>
+      dist(p, tip) >= clear &&
+      others.every((f) =>
+        f.points.every(
+          (a, k) => k + 1 >= f.points.length || segDist(p, a, f.points[k + 1]!) >= clear,
+        ),
+      );
+    // Walk back from the tip along the line, in small steps.
+    for (let k = pts.length - 1; k > 0; k--) {
+      const a = pts[k - 1]!;
+      const b = pts[k]!;
+      const n = Math.max(1, Math.ceil(dist(a, b) / (clear / 8)));
+      for (let s = 1; s <= n; s++) {
+        const p = { x: b.x + ((a.x - b.x) * s) / n, y: b.y + ((a.y - b.y) * s) / n };
+        if (farEnough(p)) {
+          const piece = [...pts.slice(0, k), p];
+          if (piece.length > 1 && dist(piece[0]!, p) > EPS) out.push(piece);
+          return;
+        }
+      }
+    }
+  });
+  return out;
+}

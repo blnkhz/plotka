@@ -36,6 +36,13 @@ test('text: type it in a single-stroke font, style it, delete and undo (LATER-6)
   await expect(page.getByText('Updating…')).toHaveCount(0);
   if (shots) await page.screenshot({ path: join(shots, 'text-thread.png') });
 
+  // The outline version: each line is one closed outline, still two paths.
+  await page.getByLabel('Text style').selectOption({ label: 'Thread outline (connected)' });
+  await expect(page.getByText(/outline of one band/)).toBeVisible();
+  await expect(page.getByText(/^2 paths · draw/)).toBeVisible();
+  await expect(page.getByText('Updating…')).toHaveCount(0);
+  if (shots) await page.screenshot({ path: join(shots, 'text-thread-outline.png') });
+
   // ✕ deletes it; Undo brings it back.
   await page.getByRole('button', { name: 'Remove “Hello”' }).click();
   await expect(page.getByTitle('“Hello”')).toHaveCount(0);

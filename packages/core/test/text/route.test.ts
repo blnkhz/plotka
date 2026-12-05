@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeStrokes, type Vec2 } from '../../src';
+import { openLoops, routeStrokes, strokeOutline, type Vec2 } from '../../src';
 
 const L = (...pts: [number, number][]): Vec2[] => pts.map(([x, y]) => ({ x, y }));
 const length = (l: Vec2[]) =>
@@ -69,5 +69,30 @@ describe('routeStrokes', () => {
     const s = routeStrokes(lines, start, end);
     expect(s).toHaveLength(2);
     expect(s[1]).toEqual(L([1, -3], [3, -3]));
+  });
+});
+
+describe('openLoops and strokeOutline', () => {
+  const base = L([0, 0], [10, 0]);
+  it('cuts a loop standing on the baseline once, leaving a clear gap', () => {
+    // A box standing on the baseline: stems at 2 and 8, a bar across at −4.
+    const lines = [L([2, 0], [2, -4], [8, -4], [8, 0])];
+    const opened = openLoops(lines, [base], 1);
+    const ring = strokeOutline(opened, 0.5);
+    expect(ring).toHaveLength(1); // one outline, no hole
+    expect(strokeOutline([base, ...lines], 0.5)).toHaveLength(2); // closed: outside and hole
+    // The baseline is all there.
+    expect(covers(opened, [base])).toBe(true);
+  });
+  it('a band along a line: its length times its width, with round ends', () => {
+    const [ring] = strokeOutline([L([0, 0], [10, 0])], 2);
+    const a =
+      Math.abs(
+        ring!.reduce((s, p, i) => {
+          const q = ring![(i + 1) % ring!.length]!;
+          return s + p.x * q.y - q.x * p.y;
+        }, 0),
+      ) / 2;
+    expect(a).toBeCloseTo(20 + Math.PI, 1);
   });
 });
