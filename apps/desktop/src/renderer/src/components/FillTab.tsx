@@ -13,6 +13,7 @@ import {
   type TextItem,
   BLACKLETTER_NIB_ANGLE,
   DEFAULT_OUTLINE_WEIGHT,
+  DEFAULT_SHAPE_WEIGHT,
   isConnectedFont,
   isNibFont,
   nibProportions,
@@ -115,9 +116,18 @@ export function FillTab() {
 
   return (
     <>
-      {layer.text ? (
-        <TextSection item={layer.text} color={layer.color} />
-      ) : (
+      {layer.text && (
+        <TextSection
+          item={layer.text}
+          color={layer.color}
+          // Filling letters starts with the default fill if the layer has none.
+          onFillLetters={() => {
+            if (!currentLayerSettings(layer.id)?.fill)
+              setLayer(layer.id, { settings: { fill: { ...useStore.getState().defaultFill } } });
+          }}
+        />
+      )}
+      {(!layer.text || layer.text.shapes) && (
         <>
           <Section title={`Fill · ${layer.name}`} help="fills">
             {drawable === 0 && <p className={styles.muted}>This layer has no filled shapes.</p>}
@@ -914,11 +924,21 @@ function FlowFields({
 }
 
 /** LATER-6: a text layer's text and style (it has no fill). */
-function TextSection({ item, color }: { item: TextItem; color: string }) {
+function TextSection({
+  item,
+  color,
+  onFillLetters,
+}: {
+  item: TextItem;
+  color: string;
+  onFillLetters: () => void;
+}) {
   const updateText = useStore((s) => s.updateText);
   const nib = useStore((s) => s.view.nib);
   const setView = useStore((s) => s.setView);
   const set = (patch: Partial<TextItem>) => updateText(item.id, patch);
+  const defaultWeight =
+    item.font === 'threadOutline' ? DEFAULT_OUTLINE_WEIGHT : DEFAULT_SHAPE_WEIGHT;
   const nibFont = isNibFont(item.font) ? item.font : null;
   const blackletter = nibFont !== null;
   const fromNib = blackletter && !!item.matchNib;
@@ -1026,23 +1046,24 @@ function TextSection({ item, color }: { item: TextItem; color: string }) {
           onChange={(letterSpacing) => set({ letterSpacing })}
         />
       </Row>
-      {item.font === 'threadOutline' && (
+      {(item.font === 'threadOutline' || item.shapes) && (
         <>
           <Row label="Weight">
             <NumberField
-              value={item.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT}
+              value={item.outlineWeight ?? defaultWeight}
               min={1}
               max={30}
               step={0.5}
               suffix="%"
-              title="How wide the outlined band is, as a share of the capital height. Heavier letters need bigger text: the gaps in loops grow with the band."
+              title={
+                item.font === 'threadOutline'
+                  ? 'How wide the outlined band is, as a share of the capital height. Heavier letters need bigger text: the gaps in loops grow with the band.'
+                  : 'How thick the letters are, as a share of the capital height.'
+              }
               onChange={(outlineWeight) => set({ outlineWeight })}
             />
             <span className={styles.muted}>
-              {Number(
-                (((item.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT) * item.size) / 100).toFixed(2),
-              )}{' '}
-              mm
+              {Number((((item.outlineWeight ?? defaultWeight) * item.size) / 100).toFixed(2))} mm
             </span>
           </Row>
           <Row label="Noise">
@@ -1069,6 +1090,35 @@ function TextSection({ item, color }: { item: TextItem; color: string }) {
           onChange={(align) => set({ align })}
         />
       </Row>
+      <Row label="">
+        <label
+          className={styles.check}
+          title="Turn the letters into shapes and fill them with any fill type"
+        >
+          <input
+            type="checkbox"
+            checked={!!item.shapes}
+            onChange={(e) => {
+              set({ shapes: e.target.checked });
+              if (e.target.checked) onFillLetters();
+            }}
+          />
+          Fill letters
+        </label>
+      </Row>
+      <Row label="">
+        <label
+          className={styles.check}
+          title="The transforms (Tile, Symmetry…) also repeat this text, around the text itself"
+        >
+          <input
+            type="checkbox"
+            checked={!!item.useTransforms}
+            onChange={(e) => set({ useTransforms: e.target.checked })}
+          />
+          Repeat with the transforms
+        </label>
+      </Row>
       <p className={styles.muted}>
         {blackletter
           ? 'Every stroke is one pass of a flat nib: the thick stems, diamonds and hairlines come from the pen, not from outlines. Move it with ✥ Arrange, but don’t turn it: the nib stays at its angle.'
@@ -1077,6 +1127,10 @@ function TextSection({ item, color }: { item: TextItem; color: string }) {
             : isConnectedFont(item.font)
               ? 'Connected lettering: the letters stand on one line along the baseline, so each line of text is drawn in one stroke. Move, resize or turn it with ✥ Arrange.'
               : 'Single-stroke Hershey lettering: each letter is drawn once with the pen. Move, resize or turn it with ✥ Arrange.'}
+        {item.shapes &&
+          (item.font === 'threadOutline'
+            ? ' Filled: the outline is the shape, and the fill settings are below.'
+            : ' Filled: the strokes are thickened by the weight into shapes, and the fill settings are below.')}
       </p>
     </Section>
   );

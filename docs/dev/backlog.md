@@ -14,7 +14,7 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
 
 ## Requested
 
-- **Text as shapes** (asked 2026-12-04): fill a text block's letters with any fill type, and let
+- **Text as shapes** (asked 2026-12-04; in progress, see `docs/dev/plans/text-shapes.md`): fill a text block's letters with any fill type, and let
   transforms (Tile, Tessellate…) work on text, which the page fit and transforms skip today.
   - Letter shapes: Thread outline's closed outlines (with holes) become fill regions;
     single-stroke fonts (Hershey, Thread, nib fonts) are thickened into a band first, with a

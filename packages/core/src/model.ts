@@ -199,6 +199,13 @@ export type TextItem = {
   outlineWeight?: number;
   /** Outline fonts: how far smooth noise moves the band about, % of the capital height (0). */
   outlineNoise?: number;
+  /**
+   * Fill letters: the letters become closed shapes the layer's fill fills (any font; all but
+   * Thread outline thickened by `outlineWeight`, 15 % by default).
+   */
+  shapes?: boolean;
+  /** Repeat with the transforms: the transform steps also apply to this text (in mm). */
+  useTransforms?: boolean;
   /** Where the text block's top-left corner sits on the paper, mm. */
   x: number;
   y: number;

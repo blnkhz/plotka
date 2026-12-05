@@ -71,6 +71,57 @@ test('text: type it in a single-stroke font, style it, delete and undo (LATER-6)
   await app.close();
 });
 
+test('text as shapes: fill the letters and repeat them with the transforms', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.locator('#root > div').waitFor();
+  const stat = () => page.getByText(/\d+ paths · draw/).textContent();
+  const paths = async () => Number((await stat())!.match(/(\d+) paths/)![1]);
+  // Drawing length in mm.
+  const draw = async () => {
+    const [, n, unit] = (await stat())!.match(/draw ([\d.]+) (m|mm)\b/)!;
+    return Number(n) * (unit === 'm' ? 1000 : 1);
+  };
+
+  await page.getByRole('button', { name: '+ Add text' }).click();
+  await page.getByLabel('Text', { exact: true }).fill('Hob');
+  const size = page.getByRole('spinbutton', { name: 'Size', exact: true });
+  await size.fill('30');
+  await size.press('Enter');
+  await expect(page.getByLabel('Fill type')).toHaveCount(0);
+  const strokes = await paths();
+  const plain = await draw();
+
+  // Fill letters: the fill settings appear, starting from the default fill, and the letters
+  // get a weight (15% of 30 mm).
+  await page.getByLabel('Fill letters').check();
+  await expect(page.getByLabel('Fill type')).toHaveValue('lines');
+  await expect(page.getByText('4.5 mm', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Draw outlines of filled shapes')).toBeChecked();
+  await expect.poll(draw).toBeGreaterThan(plain * 5); // outlines plus hatching
+  await page.getByLabel('Fill type').selectOption('concentric');
+  await expect(page.getByText('Updating…')).toHaveCount(0);
+  if (shots) await page.screenshot({ path: join(shots, 'text-shapes.png') });
+
+  // A Tile step leaves text alone until it asks to be repeated.
+  await page.getByLabel('Add transform').selectOption('tile');
+  await expect(page.getByText('Updating…')).toHaveCount(0);
+  const single = await draw();
+  await page.getByRole('tab', { name: 'Fill' }).click();
+  await page.getByLabel('Repeat with the transforms').check();
+  // 4 × 4 tiles; those past the paper edge are cut off.
+  await expect.poll(draw).toBeGreaterThan(single * 4);
+  if (shots) await page.screenshot({ path: join(shots, 'text-shapes-tiled.png') });
+
+  // Off again: the strokes come back.
+  await page.getByLabel('Repeat with the transforms').uncheck();
+  await page.getByLabel('Fill letters').uncheck();
+  await expect(page.getByLabel('Fill type')).toHaveCount(0);
+  await expect.poll(paths).toBe(strokes);
+  await app.close();
+});
+
 test('blackletter for a parallel pen: sized from the nib, with a nib preview', async () => {
   const app = await launch();
   const page = await app.firstWindow();

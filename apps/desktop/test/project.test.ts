@@ -386,6 +386,18 @@ describe('project files (PROJ-1)', () => {
     });
   });
 
+  it('keeps Fill letters and Repeat with the transforms, off when missing', () => {
+    const raw = JSON.parse(serializeProject(sample()));
+    raw.texts = [
+      { id: 'a', text: 'Hi', font: 'sans', size: 12, shapes: true, useTransforms: true },
+      { id: 'b', text: 'Hi', font: 'sans', size: 12, shapes: 'yes' },
+    ];
+    const [a, b] = parseProject(JSON.stringify(raw)).texts;
+    expect(a).toMatchObject({ shapes: true, useTransforms: true });
+    expect(b!.shapes).toBeUndefined();
+    expect(b!.useTransforms).toBeUndefined();
+  });
+
   it('keeps a Thread outline weight and noise, clamped', () => {
     const raw = JSON.parse(serializeProject(sample()));
     raw.texts = [
