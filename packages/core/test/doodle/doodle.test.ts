@@ -6,8 +6,11 @@ import {
   findCorners,
   fitCubics,
   importSvg,
-  itemNoise,
-  withNoise,
+  itemSettings,
+  itemShape,
+  withItemSettings,
+  withoutItemSettings,
+  type DoodleItem,
   primitiveStroke,
   processItem,
   processStroke,
@@ -223,84 +226,123 @@ describe('doodleToSvg: fill without outlines', () => {
   });
 });
 
-describe('doodle noise, per item', () => {
+describe('settings per item', () => {
   const circle = { points: wobblyCircle() };
   const rect = primitiveStroke('rectangle', { x: 10, y: 10 }, { x: 60, y: 40 });
   const s = settings();
+  const noisy = <T extends DoodleItem>(it: T, noise: number) => withItemSettings(it, { noise });
 
-  it('none or 0 changes nothing', () => {
-    expect(processItem(withNoise(circle, 0), s)).toEqual(processItem(circle, s));
-    expect(withNoise(withNoise(rect, 2), 0)).toEqual(rect);
-    expect(itemNoise(rect)).toBe(0);
+  it("an item's own settings win over the doodle's; others follow the doodle", () => {
+    const lines = withItemSettings(circle, { style: 'lines' });
+    expect(itemSettings(lines, s).style).toBe('lines');
+    expect(itemSettings(circle, s).style).toBe('curves');
+    expect(processItem(lines, s)!.kind).toBe('lines');
+    expect(processItem(circle, s)!.kind).toBe('curves');
+    // Same as setting it for the whole doodle.
+    expect(processItem(lines, s)).toEqual(processItem(circle, settings({ style: 'lines' })));
+    const smooth = withItemSettings(circle, { smoothing: 100 });
+    expect(processItem(smooth, s)).toEqual(processItem(circle, settings({ smoothing: 100 })));
   });
 
-  it("an item's noise moves only that item's lines, by about the amount", () => {
-    const plain = processItem(rect, s)!;
-    const rough = processItem(withNoise(rect, 3), s)!;
-    expect(rough).toEqual(processItem(withNoise(rect, 3), s));
-    // Another item is untouched: noise belongs to the item, not the doodle.
-    expect(processItem(circle, s)).toEqual(processItem(circle, s));
-    expect(rough.kind).toBe('lines');
-    if (rough.kind !== 'lines' || plain.kind !== 'lines') return;
-    expect(rough.closed).toBe(true);
-    expect(rough.points.length).toBeGreaterThan(20);
-    const off = (p: Vec2) =>
-      Math.min(Math.abs(p.x - 10), Math.abs(p.x - 60), Math.abs(p.y - 10), Math.abs(p.y - 40));
-    const worst = Math.max(...rough.points.map(off));
-    expect(worst).toBeGreaterThan(0.5);
-    expect(worst).toBeLessThan(3 * 1.5);
-    // Without its noise (for counting clean curves) it's the plain path.
-    expect(processItem(withNoise(rect, 3), s, false)).toEqual(plain);
-  });
-
-  it('is clamped to 0–10 mm', () => {
-    expect(itemNoise(withNoise(rect, 50))).toBe(10);
-    expect(itemNoise({ ...rect, noise: -2 })).toBe(0);
-  });
-
-  it('turns curves into lines, still closed', () => {
-    const p = processItem(withNoise(circle, 2), settings({ style: 'curves' }))!;
-    expect(p).toMatchObject({ kind: 'lines', closed: true });
-  });
-
-  it('keeps open strokes open, with their ends near where they were', () => {
-    const line = { points: Array.from({ length: 50 }, (_, i) => ({ x: 10 + i, y: 20 })) };
-    const p = processItem(withNoise(line, 1), s)!;
-    expect(p.closed).toBe(false);
-    if (p.kind !== 'lines') throw new Error('lines expected');
-    expect(Math.hypot(p.points[0]!.x - 10, p.points[0]!.y - 20)).toBeLessThan(1.6);
-  });
-
-  it('a combined shape uses its own noise, keeps its holes, and its fill follows', () => {
-    const outer = withNoise(primitiveStroke('rectangle', { x: 0, y: 0 }, { x: 60, y: 60 }), 5);
-    const hole = primitiveStroke('ellipse', { x: 20, y: 20 }, { x: 40, y: 40 });
-    const shape = { op: 'subtract' as const, items: [outer, hole] };
-    // The pieces' noise isn't used while combined.
-    expect(processItem(shape, s)).toEqual(
-      processItem({ ...shape, items: [withNoise(outer, 0), hole] }, s),
-    );
-    const p = processItem(withNoise(shape, 2), s)!;
-    expect(p.kind).toBe('shape');
-    if (p.kind === 'shape') expect(p.rings).toHaveLength(2);
-    const svg = doodleToSvg([withNoise(shape, 2)], settings({ fillClosed: true }), {
-      width: 60,
-      height: 60,
+  it('withoutItemSettings hands those settings back to the doodle, pieces too', () => {
+    const it = withItemSettings(circle, { style: 'lines', noise: 2 });
+    expect(withoutItemSettings(it, ['noise'])).toEqual({ ...circle, settings: { style: 'lines' } });
+    expect(withoutItemSettings(it, ['noise', 'style'])).toEqual(circle);
+    expect(withoutItemSettings(circle, ['noise'])).toBe(circle); // unchanged: same object
+    const shape: DoodleItem = { op: 'union', items: [it, rect], settings: { noise: 1 } };
+    expect(withoutItemSettings(shape, ['noise'])).toEqual({
+      op: 'union',
+      items: [{ ...circle, settings: { style: 'lines' } }, rect],
     });
-    expect(importSvg(svg).layers[0]!.fills[0]!.outer).toHaveLength(2);
   });
 
-  it('shapes that touch still touch at the same noise: one field for the whole doodle', () => {
-    const a = withNoise(primitiveStroke('rectangle', { x: 0, y: 0 }, { x: 30, y: 30 }), 3);
-    const b = withNoise(primitiveStroke('rectangle', { x: 30, y: 0 }, { x: 60, y: 30 }), 3);
-    const pa = processItem(a, s)!;
-    const pb = processItem(b, s)!;
-    if (pa.kind !== 'lines' || pb.kind !== 'lines') throw new Error('lines expected');
-    const nearest = (pts: Vec2[], q: Vec2) =>
-      pts.reduce((m, p) =>
-        Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(m.x - q.x, m.y - q.y) ? p : m,
-      );
-    const ca = nearest(pa.points, { x: 30, y: 0 });
-    const cb = nearest(pb.points, { x: 30, y: 0 });
-    expect(Math.hypot(ca.x - cb.x, ca.y - cb.y)).toBeLessThan(0.05);
+  it("a combined shape's settings win over its pieces'", () => {
+    const a = withItemSettings(primitiveStroke('rectangle', { x: 0, y: 0 }, { x: 30, y: 30 }), {
+      closeGap: 0,
+    });
+    const b = { points: wobblyCircle(2) }; // ends 2 mm apart: closed with the default gap
+    // The piece's own "don't close" leaves the hand-drawn circle out...
+    expect(itemShape({ op: 'union', items: [a, withItemSettings(b, { closeGap: 0 })] }, s)).toEqual(
+      itemShape({ op: 'union', items: [a] }, s),
+    );
+    // ...until the combined shape says otherwise.
+    const both = itemShape(
+      { op: 'union', items: [a, withItemSettings(b, { closeGap: 0 })], settings: { closeGap: 3 } },
+      s,
+    )!;
+    expect(both.length).toBe(2);
+  });
+
+  it('fill and outlines per item in the SVG', () => {
+    const a = withItemSettings(rect, { fillClosed: true, keepOutlines: false });
+    const b = primitiveStroke('ellipse', { x: 70, y: 10 }, { x: 90, y: 30 });
+    const svg = doodleToSvg([a, b], s, { width: 100, height: 50 });
+    expect(svg).toMatch(/fill="#000000" stroke="none"/);
+    expect(svg).toMatch(/fill="none" stroke="#000000"/);
+  });
+
+  describe('noise', () => {
+    it('none or 0 changes nothing', () => {
+      expect(processItem(noisy(circle, 0), s)).toEqual(processItem(circle, s));
+    });
+
+    it("an item's noise moves only that item, by about the amount", () => {
+      const plain = processItem(rect, s)!;
+      const rough = processItem(noisy(rect, 3), s)!;
+      expect(rough).toEqual(processItem(noisy(rect, 3), s));
+      expect(rough.kind).toBe('lines');
+      if (rough.kind !== 'lines' || plain.kind !== 'lines') return;
+      expect(rough.closed).toBe(true);
+      expect(rough.points.length).toBeGreaterThan(20);
+      const off = (p: Vec2) =>
+        Math.min(Math.abs(p.x - 10), Math.abs(p.x - 60), Math.abs(p.y - 10), Math.abs(p.y - 40));
+      const worst = Math.max(...rough.points.map(off));
+      expect(worst).toBeGreaterThan(0.5);
+      expect(worst).toBeLessThan(3 * 1.5);
+      // Without its noise (for counting clean curves) it's the plain path.
+      expect(processItem(noisy(rect, 3), s, false)).toEqual(plain);
+    });
+
+    it('is capped at 10 mm', () => {
+      expect(processItem(noisy(rect, 50), s)).toEqual(processItem(noisy(rect, 10), s));
+    });
+
+    it('turns curves into lines, still closed', () => {
+      expect(processItem(noisy(circle, 2), s)).toMatchObject({ kind: 'lines', closed: true });
+    });
+
+    it('keeps open strokes open, with their ends near where they were', () => {
+      const line = { points: Array.from({ length: 50 }, (_, i) => ({ x: 10 + i, y: 20 })) };
+      const p = processItem(noisy(line, 1), s)!;
+      expect(p.closed).toBe(false);
+      if (p.kind !== 'lines') throw new Error('lines expected');
+      expect(Math.hypot(p.points[0]!.x - 10, p.points[0]!.y - 20)).toBeLessThan(1.6);
+    });
+
+    it('a combined shape keeps its holes, and its fill follows', () => {
+      const outer = primitiveStroke('rectangle', { x: 0, y: 0 }, { x: 60, y: 60 });
+      const hole = primitiveStroke('ellipse', { x: 20, y: 20 }, { x: 40, y: 40 });
+      const shape = noisy({ op: 'subtract' as const, items: [outer, hole] }, 2);
+      const p = processItem(shape, s)!;
+      expect(p.kind).toBe('shape');
+      if (p.kind === 'shape') expect(p.rings).toHaveLength(2);
+      const svg = doodleToSvg([shape], settings({ fillClosed: true }), { width: 60, height: 60 });
+      expect(importSvg(svg).layers[0]!.fills[0]!.outer).toHaveLength(2);
+    });
+
+    it('shapes that touch still touch at the same noise: one field for the whole doodle', () => {
+      const a = noisy(primitiveStroke('rectangle', { x: 0, y: 0 }, { x: 30, y: 30 }), 3);
+      const b = noisy(primitiveStroke('rectangle', { x: 30, y: 0 }, { x: 60, y: 30 }), 3);
+      const pa = processItem(a, s)!;
+      const pb = processItem(b, s)!;
+      if (pa.kind !== 'lines' || pb.kind !== 'lines') throw new Error('lines expected');
+      const nearest = (pts: Vec2[], q: Vec2) =>
+        pts.reduce((m, p) =>
+          Math.hypot(p.x - q.x, p.y - q.y) < Math.hypot(m.x - q.x, m.y - q.y) ? p : m,
+        );
+      const ca = nearest(pa.points, { x: 30, y: 0 });
+      const cb = nearest(pb.points, { x: 30, y: 0 });
+      expect(Math.hypot(ca.x - cb.x, ca.y - cb.y)).toBeLessThan(0.05);
+    });
   });
 });

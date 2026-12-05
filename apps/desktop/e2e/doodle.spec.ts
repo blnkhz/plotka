@@ -347,7 +347,7 @@ test('doodle: place basic shapes, move them and combine them', async () => {
   await app.close();
 });
 
-test('doodle: noise changes only the selected shapes', async () => {
+test('doodle: vector settings change only the selected shapes, or all of them', async () => {
   const app = await launch();
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1400, height: 900 });
@@ -358,33 +358,54 @@ test('doodle: noise changes only the selected shapes', async () => {
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   const noise = pad.getByLabel('Noise');
+  const fill = pad.getByLabel('Fill closed shapes');
   const shown = (text: string) => expect(pad.getByText(text, { exact: true })).toBeVisible();
+  const rect = () => page.mouse.click(cx - 150, cy);
+  const ellipse = () => page.mouse.click(cx + 150, cy);
+  const nothing = () => page.mouse.click(cx, cy - 250);
 
   // A rectangle, then an ellipse: the new ellipse is selected.
   await pad.getByRole('button', { name: 'Rectangle' }).click();
-  await page.mouse.click(cx - 150, cy);
+  await rect();
   await pad.getByRole('button', { name: 'Ellipse' }).click();
-  await page.mouse.click(cx + 150, cy);
+  await ellipse();
   await shown('For the selected shape only.');
   await noise.fill('4');
   await shown('4 mm');
-  // Still selected after the change.
+  await fill.check();
+  // Still selected after the changes.
   await shown('For the selected shape only.');
   if (shots) await page.screenshot({ path: join(shots, 'doodle-noise-selected.png') });
 
-  // The rectangle has none; the ellipse keeps its 4 mm.
-  await page.mouse.click(cx - 150, cy);
+  // The rectangle has neither; the ellipse keeps both.
+  await rect();
   await shown('off');
-  await page.mouse.click(cx + 150, cy);
+  await expect(fill).not.toBeChecked();
+  await ellipse();
   await shown('4 mm');
+  await expect(fill).toBeChecked();
 
-  // Nothing selected: the slider is for everything.
-  await page.mouse.click(cx, cy - 250);
-  await shown('For everything. Select shapes to change only those.');
-
-  // Undo takes the ellipse's noise away again.
+  // Undo takes the ellipse's fill away again, then its noise.
   await pad.getByRole('button', { name: 'Undo' }).click();
-  await page.mouse.click(cx + 150, cy);
+  await ellipse();
+  await expect(fill).not.toBeChecked();
+  await shown('4 mm');
+  await pad.getByRole('button', { name: 'Undo' }).click();
+  await ellipse();
   await shown('off');
+
+  // Nothing selected: the controls are for everything.
+  await rect();
+  await noise.fill('2');
+  await nothing();
+  await shown('For everything. Select shapes to change only those.');
+  await fill.check();
+  await noise.fill('1');
+  await rect();
+  await expect(fill).toBeChecked();
+  await shown('1 mm'); // its own 2 mm gave way to everything's
+  await ellipse();
+  await expect(fill).toBeChecked();
+  await shown('1 mm');
   await app.close();
 });

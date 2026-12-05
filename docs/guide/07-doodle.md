@@ -41,22 +41,22 @@ as a whole.
 
 ## Turning strokes into vectors
 
-Your strokes are kept as drawn, so you can change these at any time:
+Your strokes are kept as drawn, so you can change these at any time. Each stroke and shape
+keeps its own settings: with shapes selected (**Select**, then click them), these change only
+those; with nothing selected, they change everything, and new strokes and shapes get them too.
+The line at the top of the section says which. Open strokes can't be selected, so they follow
+the everything settings.
 
 - **Style**: **Curves** fits smooth curves through your strokes; **Straight lines** turns them
   into straight segments with as few corners as possible.
 - **Smoothing**: from 0 (as drawn) to 100 (very smooth). Higher values remove more of the hand
   wobble and give fewer curves or corners.
 - **Noise**: lets lines wander, like a shaky hand or rough paper, by up to this many mm (off
-  by default). Each shape keeps its own noise: with shapes selected, the slider changes only
-  those; with nothing selected, it changes everything, open strokes too (they can't be
-  selected). New strokes and shapes start without noise. Noise works after smoothing, so a
-  perfect rectangle can come out hand-drawn, and fills follow their outlines. Shapes with the
-  same noise that meet still meet, because the whole doodle shares one noise pattern, and the
-  same drawing always wobbles the same way; moving a shape gives it a different wobble. A
-  combined shape has one noise for its whole outline (it starts with the bottom shape's), and
-  Separate gives it back to the pieces. One drag of the slider is one Undo. With noise, curves
-  are drawn as fine straight segments.
+  by default). It works after smoothing, so a perfect rectangle can come out hand-drawn, and
+  fills follow their outlines. Shapes with the same noise that meet still meet, because the
+  whole doodle shares one noise pattern, and the same drawing always wobbles the same way;
+  moving a shape gives it a different wobble. With noise, curves are drawn as fine straight
+  segments.
 - **Keep sharp corners**: corners you drew stay sharp instead of being rounded off.
 - **Close shapes when the ends meet**: a stroke that ends near where it started becomes a
   closed shape.
@@ -65,6 +65,10 @@ Your strokes are kept as drawn, so you can change these at any time:
 - **Keep outlines**: also draws the line around each filled shape. Untick it to plot only the
   fill. Open strokes always keep their line. Once the doodle is in, this is the layer's **Draw
   outlines of filled shapes** in the Fill tab, so you can still change it there.
+
+A combined shape takes the bottom shape's settings, and its settings go for all of it; Separate
+gives them to each piece, so nothing changes. One drag of a slider is one **Undo**.
+
 - **Show what I drew**: shows your original strokes faintly under the result.
 
 The header shows how many strokes became how many curves or lines.

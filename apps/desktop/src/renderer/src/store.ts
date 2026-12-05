@@ -6,6 +6,7 @@ import {
   defaultDitherSettings,
   type DitherSettings,
   defaultDoodleSettings,
+  itemSettings,
   defaultFillSettings,
   defaultOptimizeSettings,
   defaultPageSetup,
@@ -946,7 +947,7 @@ export const useStore = create<State>()((set, get) => ({
       // Shapes were filled on purpose: hatch them, so a fill-only shape next to open lines
       // doesn't end up undrawn. A fill chosen for this layer earlier stays.
       const hatch =
-        settings.fillClosed &&
+        strokes.some((it) => itemSettings(it, settings).fillClosed) &&
         !(prev?.settings && 'fill' in prev.settings) &&
         doc.layers.some((l) => l.id === id && l.fills.length > 0);
       return {

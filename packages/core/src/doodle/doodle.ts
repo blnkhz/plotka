@@ -15,8 +15,8 @@ export type DoodleStroke = {
   points: Vec2[];
   /** A placed shape, not a hand-drawn line: a closed polygon, never smoothed or fitted. */
   exact?: boolean;
-  /** How far smooth noise moves the processed line about, mm (unset = none). */
-  noise?: number;
+  /** This stroke's own settings, over the doodle's. */
+  settings?: Partial<DoodleSettings>;
 };
 
 /**
@@ -30,8 +30,11 @@ export type BooleanOp = 'union' | 'subtract' | 'intersect' | 'exclude';
 export type DoodleShape = {
   op: BooleanOp;
   items: DoodleItem[];
-  /** Noise for the combined outline, mm (the pieces' own noise is not used while combined). */
-  noise?: number;
+  /**
+   * The combined shape's own settings, over the doodle's. They also win over its pieces' own
+   * settings, so changing the combined shape changes all of it.
+   */
+  settings?: Partial<DoodleSettings>;
 };
 
 /** What a doodle is made of: strokes as drawn, and combined shapes. */
@@ -52,7 +55,48 @@ export type DoodleSettings = {
   fillClosed: boolean;
   /** With fillClosed: also draw the outline of filled shapes. Off = fill only. */
   keepOutlines: boolean;
+  /**
+   * How far smooth noise moves the lines about, mm (0 = off, up to `MAX_DOODLE_NOISE`). One
+   * noise field for the whole doodle, applied after smoothing and combining, so outlines with
+   * the same noise that meet still meet, and fills follow their outlines.
+   */
+  noise: number;
 };
+
+/**
+ * A doodle's settings for one item: the doodle's, with the item's own on top. The doodle's
+ * settings are the default for every item, and what new items get.
+ */
+export const itemSettings = (item: DoodleItem, s: DoodleSettings): DoodleSettings =>
+  item.settings ? { ...s, ...item.settings } : s;
+
+/** The same item with these settings of its own (on top of any it had). */
+export function withItemSettings<T extends DoodleItem>(item: T, patch: Partial<DoodleSettings>): T {
+  return { ...item, settings: { ...item.settings, ...patch } };
+}
+
+/**
+ * The same item without its own value for these settings (it, and any pieces of a combined
+ * shape, follow the doodle's again). Items with nothing changed come back as they were.
+ */
+export function withoutItemSettings<T extends DoodleItem>(
+  item: T,
+  keys: readonly (keyof DoodleSettings)[],
+): T {
+  let out: DoodleItem = item;
+  if (item.settings && keys.some((k) => k in item.settings!)) {
+    const rest = { ...item.settings };
+    for (const k of keys) delete rest[k];
+    const plain: DoodleItem = { ...item };
+    delete plain.settings;
+    out = Object.keys(rest).length ? { ...plain, settings: rest } : plain;
+  }
+  if (isDoodleShape(out)) {
+    const items = out.items.map((i) => withoutItemSettings(i, keys));
+    if (items.some((i, k) => i !== (out as DoodleShape).items[k])) out = { ...out, items };
+  }
+  return out as T;
+}
 
 export const defaultDoodleSettings = (): DoodleSettings => ({
   smoothing: 40,
@@ -61,6 +105,7 @@ export const defaultDoodleSettings = (): DoodleSettings => ({
   closeGap: 3,
   fillClosed: false,
   keepOutlines: true,
+  noise: 0,
 });
 
 /** Largest doodle noise, mm. */
@@ -276,14 +321,21 @@ export function combineShapes(op: BooleanOp, parts: Shape[]): Shape {
  * The area a doodle item covers with these settings, or null for an open stroke. A combined
  * shape whose piece is no longer closed (e.g. Close shapes turned off) leaves that piece out.
  */
-export function itemShape(item: DoodleItem, s: DoodleSettings): Shape | null {
+export function itemShape(
+  item: DoodleItem,
+  s: DoodleSettings,
+  over: Partial<DoodleSettings> = {},
+): Shape | null {
+  // Its own settings, under those of any combined shape it's part of.
+  const own = { ...s, ...item.settings, ...over };
   if (!isDoodleShape(item)) {
-    const p = processStroke(item, s);
+    const p = processStroke(item, own);
     return p?.closed ? normalizeShape(rings(p)) : null;
   }
+  const inner = { ...item.settings, ...over };
   return combineShapes(
     item.op,
-    item.items.map((i) => itemShape(i, s) ?? []),
+    item.items.map((i) => itemShape(i, s, inner) ?? []),
   );
 }
 
@@ -293,24 +345,15 @@ export function itemShape(item: DoodleItem, s: DoodleSettings): Shape | null {
  * so outlines that meet still meet and fills follow their outlines.
  */
 export function processItem(item: DoodleItem, s: DoodleSettings, rough = true): DoodlePath | null {
-  const p = processClean(item, s);
-  const noise = rough ? itemNoise(item) : 0;
+  const own = itemSettings(item, s);
+  const p = processClean(item, s, own);
+  const noise = rough ? Math.min(Math.max(own.noise ?? 0, 0), MAX_DOODLE_NOISE) : 0;
   return p && noise > 0 ? roughen(p, noise) : p;
 }
 
-/** An item's noise in mm, 0 to `MAX_DOODLE_NOISE`. */
-export const itemNoise = (item: DoodleItem): number =>
-  Math.min(Math.max(item.noise ?? 0, 0), MAX_DOODLE_NOISE);
-
-/** The same item with this much noise (none: the field left out). */
-export function withNoise<T extends DoodleItem>(item: T, noise: number): T {
-  const { noise: _old, ...rest } = item;
-  return (noise > 0 ? { ...rest, noise } : rest) as T;
-}
-
 /** `processItem` without the noise. */
-function processClean(item: DoodleItem, s: DoodleSettings): DoodlePath | null {
-  if (!isDoodleShape(item)) return processStroke(item, s);
+function processClean(item: DoodleItem, s: DoodleSettings, own: DoodleSettings): DoodlePath | null {
+  if (!isDoodleShape(item)) return processStroke(item, own);
   const out = (itemShape(item, s) ?? [])
     .map((r) => {
       const simple = simplifyLines([...r, r[0]!], SHAPE_TOLERANCE);
@@ -359,12 +402,14 @@ export function doodleToSvg(
   s: DoodleSettings,
   size: { width: number; height: number },
 ): string {
-  const paths = items.map((it) => processItem(it, s)).filter((p): p is DoodlePath => !!p);
-  const els = paths.map((p) => {
-    const filled = p.closed && s.fillClosed;
+  const paths = items
+    .map((it) => ({ p: processItem(it, s), own: itemSettings(it, s) }))
+    .filter((x): x is { p: DoodlePath; own: DoodleSettings } => !!x.p);
+  const els = paths.map(({ p, own }) => {
+    const filled = p.closed && own.fillClosed;
     const fill = filled ? '#000000' : 'none';
     // Open strokes always keep their line; filled shapes only if outlines are wanted.
-    const stroke = filled && !s.keepOutlines ? 'none' : '#000000';
+    const stroke = filled && !own.keepOutlines ? 'none' : '#000000';
     // Combined shapes can have holes: evenodd keeps them open when filled.
     const rule = p.kind === 'shape' ? ' fill-rule="evenodd"' : '';
     return `  <path d="${pathData(p)}" fill="${fill}"${rule} stroke="${stroke}" stroke-width="0.4" stroke-linecap="round" stroke-linejoin="round"/>`;
