@@ -355,4 +355,38 @@ describe('Thread outline', () => {
       ends.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6).length;
     expect(ends.some((p) => shared(p) === 1 && Math.abs(p.y) > 0.5)).toBe(true);
   });
+
+  it('weight sets the band width, as a share of the capital height', () => {
+    const size = 20;
+    const thin = bounds(layoutText('I', { font: 'threadOutline', size, outlineWeight: 3 }).lines);
+    const bold = bounds(layoutText('I', { font: 'threadOutline', size, outlineWeight: 15 }).lines);
+    // Half the band sticks out above the I's stem: 0.3 mm thin, 1.5 mm bold.
+    expect(thin.minY).toBeCloseTo(-0.3, 1);
+    expect(bold.minY).toBeCloseTo(-1.5, 1);
+    // The default is 6%.
+    expect(layoutText('Hi', { font: 'threadOutline', size, outlineWeight: 6 }).lines).toEqual(
+      layoutText('Hi', { font: 'threadOutline', size }).lines,
+    );
+    // Heavier bands still give one outline per line: the gaps grow with the band.
+    expect(
+      layoutText('hello plotter', { font: 'threadOutline', size, outlineWeight: 15 }).lines,
+    ).toHaveLength(1);
+  });
+
+  it('noise moves the band about, the same way every time', () => {
+    const plain = layoutText('hello', { font: 'threadOutline', size: 10 });
+    expect(layoutText('hello', { font: 'threadOutline', size: 10, outlineNoise: 0 }).lines).toEqual(
+      plain.lines,
+    );
+    const a = layoutText('hello', { font: 'threadOutline', size: 10, outlineNoise: 8 });
+    expect(a.lines).not.toEqual(plain.lines);
+    expect(layoutText('hello', { font: 'threadOutline', size: 10, outlineNoise: 8 }).lines).toEqual(
+      a.lines,
+    );
+    // It stays near the letters: within about the noise amount (0.8 mm) of the clean bounds.
+    const p = bounds(plain.lines);
+    const q = bounds(a.lines);
+    for (const k of ['minX', 'maxX', 'minY', 'maxY'] as const)
+      expect(Math.abs(q[k] - p[k])).toBeLessThan(0.8);
+  });
 });

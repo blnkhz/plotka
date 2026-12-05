@@ -6,6 +6,7 @@ import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-go
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
 import { strokeOutline } from '../geometry/polygon';
+import { perlin } from '../fills/wavy';
 import { THREAD_CAP, THREAD_OUTLINE_WIDTH, threadGlyph, threadOutlineGlyph } from './thread';
 
 /**
@@ -79,7 +80,8 @@ const CONNECTED_FONTS: Record<
     glyph: (ch: string) => StrokeGlyph | undefined;
     capHeight: number;
     lineHeight: number;
-    outline?: number;
+    /** Outline fonts: the glyph lines for a band `width` units wide, and the usual width. */
+    outline?: { glyph: (ch: string, width: number) => StrokeGlyph | undefined; width: number };
   }
 > = {
   thread: {
@@ -93,7 +95,7 @@ const CONNECTED_FONTS: Record<
     glyph: threadOutlineGlyph,
     capHeight: THREAD_CAP,
     lineHeight: 12.5,
-    outline: THREAD_OUTLINE_WIDTH,
+    outline: { glyph: threadOutlineGlyph, width: THREAD_OUTLINE_WIDTH },
   },
 };
 export type ConnectedFont = keyof typeof CONNECTED_FONTS;
@@ -141,7 +143,38 @@ export type TextOptions = {
   /** Extra space between letters, mm. */
   letterSpacing?: number;
   align?: TextAlign;
+  /** Outline fonts: the band's width, % of the capital height (6 by default). */
+  outlineWeight?: number;
+  /** Outline fonts: how far smooth noise moves the band about, % of the capital height. */
+  outlineNoise?: number;
 };
+
+/** The default outline weight, % of the capital height. */
+export const DEFAULT_OUTLINE_WEIGHT = 6;
+
+/**
+ * Moves lines about by smooth noise: every point by the same field, so lines that meet still
+ * meet. `amount` mm at most (about), features about `scale` mm across. Lines are resampled
+ * `step` mm apart first so straight lines bend too.
+ */
+function wobble(lines: Vec2[][], amount: number, scale: number, step: number): Vec2[][] {
+  const n = perlin(7);
+  const move = (p: Vec2): Vec2 => ({
+    x: p.x + amount * n(p.x / scale, p.y / scale),
+    y: p.y + amount * n(p.x / scale + 31.7, p.y / scale + 17.3),
+  });
+  return lines.map((l) => {
+    const out: Vec2[] = [move(l[0]!)];
+    for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1]!;
+      const b = l[i]!;
+      const k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+      for (let j = 1; j <= k; j++)
+        out.push(move({ x: a.x + ((b.x - a.x) * j) / k, y: a.y + ((b.y - a.y) * j) / k }));
+    }
+    return out;
+  });
+}
 
 /** A font's units: where capitals start above the baseline, their height and line height. */
 type Metrics = { capTop: number; capHeight: number; lineHeight: number };
@@ -246,33 +279,41 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
   const lineH = m.lineHeight * s * (o.lineSpacing ?? 1);
   const rows = text.replace(/\r\n?/g, '\n').split('\n');
   const measured = rows.map((row) => {
-    const chars = [...row].map((ch) => glyph(o.font, codeOf(ch)));
+    const codes = [...row].map(codeOf);
+    const chars = codes.map((c) => glyph(o.font, c));
     const width =
       chars.reduce((w, g) => w + g.advance * s, 0) + Math.max(0, chars.length - 1) * gap;
-    return { chars, width };
+    return { chars, codes, width };
   });
   const width = Math.max(0, ...measured.map((m) => m.width));
   const lines: Polyline[] = [];
-  measured.forEach(({ chars, width: w }, r) => {
+  measured.forEach(({ chars, codes, width: w }, r) => {
     let x = o.align === 'center' ? (width - w) / 2 : o.align === 'right' ? width - w : 0;
     // Capitals' top at the row's top (Hershey y −12 → 0).
     const top = r * lineH - m.capTop * s;
     const outline = isConnectedFont(o.font) ? CONNECTED_FONTS[o.font].outline : undefined;
     if (outline) {
       // The outline of a band along every glyph's lines and the baseline under the row.
+      const weight = Math.min(Math.max(o.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT, 1), 30) / 100;
+      const bandW = weight * m.capHeight;
       const start = x;
-      const band: Vec2[][] = [];
-      for (const g of chars) {
+      let band: Vec2[][] = [];
+      codes.forEach((c, i) => {
+        const g = outline.glyph(String.fromCharCode(c), bandW) ?? outline.glyph('?', bandW)!;
         for (const st of g.strokes)
           band.push(st.map((p) => ({ x: x + p.x * s, y: top + p.y * s })));
-        x += g.advance * s + gap;
-      }
+        x += chars[i]!.advance * s + gap;
+      });
       if (chars.length)
         band.push([
           { x: start, y: top },
           { x: x - gap, y: top },
         ]);
-      for (const ring of strokeOutline(band, outline * s, Math.min(0.01, outline * s * 0.02)))
+      const noise = Math.min(Math.max(o.outlineNoise ?? 0, 0), 30) / 100;
+      const cap = m.capHeight * s;
+      if (noise > 0) band = wobble(band, noise * cap, cap / 3, cap / 40);
+      const width = bandW * s;
+      for (const ring of strokeOutline(band, width, Math.min(0.01, width * 0.02)))
         lines.push({ points: ring, closed: true });
       return;
     }
@@ -317,6 +358,8 @@ export function textLayer(item: TextItem): Layer {
     lineSpacing: item.lineSpacing,
     letterSpacing: item.letterSpacing,
     align: item.align,
+    outlineWeight: item.outlineWeight,
+    outlineNoise: item.outlineNoise,
   });
   const first = item.text.split('\n')[0]!.trim();
   const name = first.length > 24 ? `${first.slice(0, 23)}…` : first || 'Text';

@@ -39,8 +39,15 @@ lengthens the line between letters.
 the capital height wide) running along the baseline and through every letter, so each line of
 text is one closed outline. Where a stroke would close a loop, as in o, a or the arch of n, it
 stops short and leaves a small gap, as hand-drawn outline lettering does; otherwise the outline
-would need a second line inside each loop. The baseline is never broken. At small sizes the two
-sides of the band come close: with a 0.3 mm pen, keep capitals above about 7 mm.
+would need a second line inside each loop. The baseline is never broken. It has two settings
+of its own:
+
+- **Weight**: how wide the band is, as a share of the capital height (6% by default, 1% to
+  30%). The width in mm shows next to it. Thin bands at small sizes run together: with a
+  0.3 mm pen, keep the band above about 0.6 mm. The gaps in loops grow with the band.
+- **Noise**: lets the band wander, like hand-drawn lettering, by up to this share of the
+  capital height (0, clean lines, by default). The same text always wobbles the same way.
+  Much noise can close a gap in a loop, giving that loop an outline inside it too.
 
 Both Thread styles have the printable ASCII characters (as the Hershey styles do); others are
 drawn as "?".

@@ -8,6 +8,7 @@ import {
   type NibFont,
   type TextItem,
   BLACKLETTER_NIB_ANGLE,
+  DEFAULT_OUTLINE_WEIGHT,
   isConnectedFont,
   isNibFont,
   nibProportions,
@@ -806,6 +807,38 @@ function TextSection({ item, color }: { item: TextItem; color: string }) {
           onChange={(letterSpacing) => set({ letterSpacing })}
         />
       </Row>
+      {item.font === 'threadOutline' && (
+        <>
+          <Row label="Weight">
+            <NumberField
+              value={item.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT}
+              min={1}
+              max={30}
+              step={0.5}
+              suffix="%"
+              title="How wide the outlined band is, as a share of the capital height. Heavier letters need bigger text: the gaps in loops grow with the band."
+              onChange={(outlineWeight) => set({ outlineWeight })}
+            />
+            <span className={styles.muted}>
+              {Number(
+                (((item.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT) * item.size) / 100).toFixed(2),
+              )}{' '}
+              mm
+            </span>
+          </Row>
+          <Row label="Noise">
+            <NumberField
+              value={item.outlineNoise ?? 0}
+              min={0}
+              max={30}
+              step={1}
+              suffix="%"
+              title="Let the band wander, like hand-drawn lettering: how far it moves, as a share of the capital height. 0: clean lines."
+              onChange={(outlineNoise) => set({ outlineNoise })}
+            />
+          </Row>
+        </>
+      )}
       <Row label="Align">
         <Segmented
           value={item.align}

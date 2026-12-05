@@ -167,6 +167,10 @@ export type TextItem = {
   /** Extra mm between letters. */
   letterSpacing: number;
   align: 'left' | 'center' | 'right';
+  /** Outline fonts: the band's width, % of the capital height (6 by default). */
+  outlineWeight?: number;
+  /** Outline fonts: how far smooth noise moves the band about, % of the capital height (0). */
+  outlineNoise?: number;
   /** Where the text block's top-left corner sits on the paper, mm. */
   x: number;
   y: number;

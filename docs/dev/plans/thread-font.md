@@ -40,9 +40,14 @@ outline style too: "Thread outline (connected)".
   with Clipper's open-path offset (`strokeOutline` in `geometry/polygon.ts`), and draws the
   band's rings as closed lines. Letters and figures give one ring per line of text (tested).
 
-## Later
+- **Weight** (`TextItem.outlineWeight`, % of the capital height, default 6, 1–30): the band
+  width; loops are opened for that width (gaps two band widths), cached per character and width.
+- **Noise** (`outlineNoise`, % of the capital height, default 0, 0–30): before the band is
+  grown, the row's lines are resampled every 1/40 of the capital height and moved by a 2D
+  Perlin field (fixed seed, features a third of the capital height across), the same field for
+  every point, so lines that meet still meet.
 
-- A weight setting for the outline (the band width).
+## Later
 
 - More characters (accented letters drawn, not stripped).
 - Joins at the x-height for lowercase, like a connected script, as a second style.

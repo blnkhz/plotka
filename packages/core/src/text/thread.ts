@@ -292,12 +292,16 @@ export const THREAD_OUTLINE_WIDTH = 0.42;
 const treeCache = new Map<string, StrokeGlyph>();
 
 /**
- * Thread for the outline style: the glyph's lines with every loop opened, so the band along
- * them has one outline. The baseline from (0, 0) to (advance, 0) is among them and is never
+ * Thread for the outline style: the glyph's lines with every loop opened, so a band `width`
+ * units wide along them has one outline (gaps are two band widths). The baseline from (0, 0) to (advance, 0) is among them and is never
  * opened.
  */
-export function threadOutlineGlyph(ch: string): StrokeGlyph | undefined {
-  const hit = treeCache.get(ch);
+export function threadOutlineGlyph(
+  ch: string,
+  width = THREAD_OUTLINE_WIDTH,
+): StrokeGlyph | undefined {
+  const key = `${ch}|${Math.round(width * 1000)}`;
+  const hit = treeCache.get(key);
   if (hit) return hit;
   const def = DEFS[ch];
   if (!def) return undefined;
@@ -308,8 +312,8 @@ export function threadOutlineGlyph(ch: string): StrokeGlyph | undefined {
   ];
   const lines = def.lines.map((l) => l.map((p) => ({ x: p.x + SIDE, y: p.y })));
   // Two band widths apart: a clear gap between the outlines either side.
-  const out = { advance, strokes: openLoops(lines, [base], THREAD_OUTLINE_WIDTH * 2) };
-  treeCache.set(ch, out);
+  const out = { advance, strokes: openLoops(lines, [base], width * 2) };
+  treeCache.set(key, out);
   return out;
 }
 

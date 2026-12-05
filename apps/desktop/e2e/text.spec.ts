@@ -36,10 +36,25 @@ test('text: type it in a single-stroke font, style it, delete and undo (LATER-6)
   await expect(page.getByText('Updating…')).toHaveCount(0);
   if (shots) await page.screenshot({ path: join(shots, 'text-thread.png') });
 
+  // Plain Thread has no outline settings.
+  await expect(page.getByRole('spinbutton', { name: 'Weight', exact: true })).toHaveCount(0);
+
   // The outline version: each line is one closed outline, still two paths.
   await page.getByLabel('Text style').selectOption({ label: 'Thread outline (connected)' });
   await expect(page.getByText(/outline of one band/)).toBeVisible();
   await expect(page.getByText(/^2 paths · draw/)).toBeVisible();
+  // Weight and noise, only for the outline: 6% of 20 mm is a 1.2 mm band.
+  const weight = page.getByRole('spinbutton', { name: 'Weight', exact: true });
+  await expect(weight).toHaveValue('6');
+  await expect(page.getByText('1.2 mm', { exact: true })).toBeVisible();
+  const before = await draw();
+  await weight.fill('12');
+  await weight.press('Enter');
+  await expect(page.getByText('2.4 mm', { exact: true })).toBeVisible();
+  await expect.poll(draw).not.toBe(before);
+  const noise = page.getByRole('spinbutton', { name: 'Noise', exact: true });
+  await noise.fill('6');
+  await noise.press('Enter');
   await expect(page.getByText('Updating…')).toHaveCount(0);
   if (shots) await page.screenshot({ path: join(shots, 'text-thread-outline.png') });
 
