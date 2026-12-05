@@ -430,14 +430,19 @@ describe('project files (PROJ-1)', () => {
     expect(b!.useTransforms).toBeUndefined();
   });
 
-  it('keeps a Thread outline weight and noise, clamped', () => {
+  it('keeps a Thread outline weight, noise and thread weight, clamped', () => {
     const raw = JSON.parse(serializeProject(sample()));
     raw.texts = [
       { id: 'o', text: 'Hi', font: 'threadOutline', size: 12, outlineWeight: 9, outlineNoise: 4 },
       { id: 'p', text: 'Hi', font: 'threadOutline', size: 12, outlineWeight: 80, outlineNoise: -3 },
       { id: 'q', text: 'Hi', font: 'threadOutline', size: 12 },
+      { id: 'g', text: 'Hi', font: 'threadGothic', size: 12, threadWeight: 8 },
+      { id: 'h', text: 'Hi', font: 'threadGothic', size: 12, threadWeight: 99 },
     ];
-    const [o, p, q] = parseProject(JSON.stringify(raw)).texts;
+    const [o, p, q, g, h] = parseProject(JSON.stringify(raw)).texts;
+    expect(g).toMatchObject({ font: 'threadGothic', threadWeight: 8 });
+    expect(h!.threadWeight).toBe(30);
+    expect(q!.threadWeight).toBeUndefined();
     expect(o).toMatchObject({ font: 'threadOutline', outlineWeight: 9, outlineNoise: 4 });
     expect(p).toMatchObject({ outlineWeight: 30, outlineNoise: 0 });
     expect(q!.outlineWeight).toBeUndefined();

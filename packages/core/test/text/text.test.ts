@@ -13,6 +13,7 @@ import {
   processDocument,
   threadGlyph,
   threadOutlineGlyph,
+  GOTHIC_CHARS,
   textLayer,
   withTexts,
   type PlotDocument,
@@ -86,6 +87,7 @@ describe('blackletter for a parallel pen', () => {
       ...HERSHEY_FONTS.map((f) => f.id),
       'thread',
       'threadOutline',
+      'threadGothic',
       'blackletter',
       'blackletterOrnate',
       'penGothic',
@@ -542,5 +544,114 @@ describe('text as shapes', () => {
     const c = layoutText('o', { font: 'sans', size: 10, shapes: true });
     expect(a.shapes).toEqual(b.shapes);
     expect(a.shapes).not.toEqual(c.shapes);
+  });
+});
+
+describe('Thread gothic', () => {
+  const area = (r: { x: number; y: number }[]) =>
+    r.reduce((a, p, i) => {
+      const q = r[(i + 1) % r.length]!;
+      return a + p.x * q.y - q.x * p.y;
+    }, 0) / 2;
+  const outers = (ls: Polyline[]) => ls.filter((l) => area(l.points) > 0);
+
+  it('is offered after Thread outline', () => {
+    const ids = TEXT_FONTS.map((f) => f.id);
+    expect(ids.indexOf('threadGothic')).toBe(ids.indexOf('threadOutline') + 1);
+    expect(TEXT_FONTS.find((f) => f.id === 'threadGothic')?.name).toBe(
+      'Thread gothic outline (connected)',
+    );
+  });
+
+  it('every character it has gives closed outlines', () => {
+    for (const ch of GOTHIC_CHARS.replace(' ', '')) {
+      const t = layoutText(ch, { font: 'threadGothic', size: 7 });
+      expect(t.lines.length, ch).toBeGreaterThan(0);
+      expect(
+        t.lines.every((l) => l.closed),
+        ch,
+      ).toBe(true);
+    }
+  });
+
+  it('the thread joins the letters of a line into one outline', () => {
+    // Lowercase without dots: one outer ring per line, its counters inside it.
+    const t = layoutText('hamburgefonts\nwave', { font: 'threadGothic', size: 10 });
+    expect(outers(t.lines)).toHaveLength(2);
+    expect(t.lines.length).toBeGreaterThan(2);
+    // With capitals, the ornaments float, but the main outline still spans the line.
+    const caps = layoutText('Gothic Thread', { font: 'threadGothic', size: 10 });
+    const widest = Math.max(
+      ...outers(caps.lines).map((l) => {
+        const b = bounds([l]);
+        return b.maxX - b.minX;
+      }),
+    );
+    expect(widest).toBeGreaterThan(caps.width * 0.95);
+  });
+
+  it('counters that open onto the baseline stay open: an n has no hole', () => {
+    const n = layoutText('n', { font: 'threadGothic', size: 10 }).lines;
+    expect(n).toHaveLength(1);
+    // An o keeps its counter.
+    expect(layoutText('o', { font: 'threadGothic', size: 10 }).lines).toHaveLength(2);
+  });
+
+  it('weight is the nib width: heavier text is wider, 14% by default', () => {
+    const size = 10;
+    const w = (outlineWeight?: number) =>
+      layoutText('minimum', { font: 'threadGothic', size, outlineWeight }).width;
+    expect(w(20)).toBeGreaterThan(w(14));
+    expect(w(14)).toBeGreaterThan(w(8));
+    expect(layoutText('Hi', { font: 'threadGothic', size, outlineWeight: 14 }).lines).toEqual(
+      layoutText('Hi', { font: 'threadGothic', size }).lines,
+    );
+  });
+
+  it('noise moves the letters about, the same way every time', () => {
+    const plain = layoutText('hello', { font: 'threadGothic', size: 10 });
+    const a = layoutText('hello', { font: 'threadGothic', size: 10, outlineNoise: 8 });
+    expect(a.lines).not.toEqual(plain.lines);
+    expect(layoutText('hello', { font: 'threadGothic', size: 10, outlineNoise: 8 }).lines).toEqual(
+      a.lines,
+    );
+  });
+
+  it('thread weight grows the thread into a bar under the line, still one outline', () => {
+    const size = 10;
+    const bar = layoutText('minimum', { font: 'threadGothic', size, threadWeight: 10 });
+    // 10% of 10 mm: the bar reaches 1 mm below the thread, which runs along the baseline (y =
+    // size, the capitals' top at 0) and is a hairline thick.
+    const below = bounds(bar.lines).maxY - size;
+    expect(below).toBeGreaterThan(1);
+    expect(below).toBeLessThan(1.15);
+    expect(outers(bar.lines.filter((l) => bounds([l]).maxY > size))).toHaveLength(1);
+    // Thread outline too; 0 is no bar.
+    const t = (threadWeight?: number) =>
+      layoutText('Hi', { font: 'threadOutline', size, threadWeight }).lines;
+    expect(t(0)).toEqual(t());
+    expect(bounds(t(10)).maxY).toBeGreaterThan(bounds(t()).maxY + 0.9);
+    expect(t(10)).toHaveLength(1);
+  });
+
+  it('filled, the outlines are the shapes', () => {
+    const t = layoutText('Bog', { font: 'threadGothic', size: 10, shapes: true });
+    expect(t.shapes!.flat()).toHaveLength(t.lines.length);
+  });
+});
+
+describe('noise on every font', () => {
+  it('moves the strokes of pen fonts, the same way every time', () => {
+    for (const font of ['sans', 'thread', 'blackletter'] as const) {
+      const plain = layoutText('hello', { font, size: 10 });
+      const a = layoutText('hello', { font, size: 10, outlineNoise: 6 });
+      expect(a.lines, font).not.toEqual(plain.lines);
+      expect(a.lines).toHaveLength(plain.lines.length);
+      expect(layoutText('hello', { font, size: 10, outlineNoise: 6 }).lines).toEqual(a.lines);
+      const p = bounds(plain.lines);
+      const q = bounds(a.lines);
+      for (const k of ['minX', 'maxX', 'minY', 'maxY'] as const)
+        expect(Math.abs(q[k] - p[k]), font).toBeLessThan(0.8);
+    }
   });
 });
