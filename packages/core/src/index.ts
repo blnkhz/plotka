@@ -31,6 +31,8 @@ export * from './optimize/clean';
 export * from './pipeline/resume';
 export * from './export/export';
 export * from './text/text';
+export { routeStrokes } from './text/route';
+export { threadGlyph, THREAD_CAP } from './text/thread';
 export { BLACKLETTER_CAP_NIBS, BLACKLETTER_NIB_ANGLE } from './text/blackletter';
 export * from './raster/dither';
 export * from './mesh/slice';

@@ -5,6 +5,7 @@ import { ornateGlyph } from './blackletter-ornate';
 import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-gothic';
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
+import { THREAD_CAP, threadGlyph } from './thread';
 
 /**
  * LATER-6: single-stroke text in the Hershey fonts, and gothic hands drawn for a parallel pen.
@@ -63,19 +64,47 @@ const NIB_FONTS = {
   }
 >;
 export type NibFont = keyof typeof NIB_FONTS;
+
+/**
+ * Connected fonts: every glyph's first stroke runs along the baseline from (0, 0) to
+ * (advance, 0), so a line of text is drawn as one stroke. Units: capitals `capHeight` tall.
+ */
+const CONNECTED_FONTS = {
+  thread: {
+    name: 'Thread (connected)',
+    glyph: threadGlyph,
+    capHeight: THREAD_CAP,
+    lineHeight: 12.5,
+  },
+} satisfies Record<
+  string,
+  {
+    name: string;
+    glyph: (ch: string) => StrokeGlyph | undefined;
+    capHeight: number;
+    lineHeight: number;
+  }
+>;
+export type ConnectedFont = keyof typeof CONNECTED_FONTS;
+export const isConnectedFont = (f: string): f is ConnectedFont => Object.hasOwn(CONNECTED_FONTS, f);
 export const isNibFont = (f: string): f is NibFont => Object.hasOwn(NIB_FONTS, f);
 
-/** Every text style: the Hershey fonts, then the ones for a parallel pen. */
-export type TextFont = HersheyFont | NibFont;
+/** Every text style: the Hershey fonts, the connected ones, then the ones for a parallel pen. */
+export type TextFont = HersheyFont | ConnectedFont | NibFont;
 export const TEXT_FONTS: { id: TextFont; name: string; nib?: true }[] = [
   ...HERSHEY_FONTS,
+  ...(Object.keys(CONNECTED_FONTS) as ConnectedFont[]).map((id) => ({
+    id,
+    name: CONNECTED_FONTS[id].name,
+  })),
   ...(Object.keys(NIB_FONTS) as NibFont[]).map((id) => ({
     id,
     name: NIB_FONTS[id].name,
     nib: true as const,
   })),
 ];
-export const isTextFont = (f: string): f is TextFont => f in HERSHEY_DATA || isNibFont(f);
+export const isTextFont = (f: string): f is TextFont =>
+  f in HERSHEY_DATA || isNibFont(f) || isConnectedFont(f);
 
 /** A nib font's capital height and x-height, in nib widths (7 and 5 for the blackletters). */
 export const nibProportions = (font: NibFont) => ({
@@ -109,18 +138,28 @@ type Metrics = { capTop: number; capHeight: number; lineHeight: number };
 const HERSHEY_METRICS: Metrics = { capTop: -12, capHeight: 21, lineHeight: 32 };
 /** Nib fonts, in nib widths: capitals from −capNibs to the baseline at 0. */
 const metricsOf = (font: TextFont): Metrics =>
-  isNibFont(font)
+  isConnectedFont(font)
     ? {
-        capTop: -NIB_FONTS[font].capNibs,
-        capHeight: NIB_FONTS[font].capNibs,
-        lineHeight: NIB_FONTS[font].lineHeight,
+        capTop: -CONNECTED_FONTS[font].capHeight,
+        capHeight: CONNECTED_FONTS[font].capHeight,
+        lineHeight: CONNECTED_FONTS[font].lineHeight,
       }
-    : HERSHEY_METRICS;
+    : isNibFont(font)
+      ? {
+          capTop: -NIB_FONTS[font].capNibs,
+          capHeight: NIB_FONTS[font].capNibs,
+          lineHeight: NIB_FONTS[font].lineHeight,
+        }
+      : HERSHEY_METRICS;
 
 type Glyph = { advance: number; strokes: Vec2[][] };
 const cache = new Map<string, Glyph>();
 
 function glyph(font: TextFont, code: number): Glyph {
+  if (isConnectedFont(font)) {
+    const g = CONNECTED_FONTS[font].glyph;
+    return g(String.fromCharCode(code)) ?? g('?')!;
+  }
   if (isNibFont(font)) {
     const g = NIB_FONTS[font].glyph;
     return g(String.fromCharCode(code)) ?? g('?')!;
@@ -207,6 +246,26 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
     let x = o.align === 'center' ? (width - w) / 2 : o.align === 'right' ? width - w : 0;
     // Capitals' top at the row's top (Hershey y −12 → 0).
     const top = r * lineH - m.capTop * s;
+    if (isConnectedFont(o.font)) {
+      // One stroke along the row: each glyph's first stroke picks up where the last one ended.
+      const row: Vec2[] = [];
+      for (const g of chars) {
+        const [main, ...marks] = g.strokes;
+        for (const p of main ?? []) {
+          const q = { x: x + p.x * s, y: top + p.y * s };
+          const last = row[row.length - 1];
+          if (!last || Math.hypot(last.x - q.x, last.y - q.y) > 1e-9) row.push(q);
+        }
+        for (const st of marks)
+          lines.push({
+            points: st.map((p) => ({ x: x + p.x * s, y: top + p.y * s })),
+            closed: false,
+          });
+        x += g.advance * s + gap;
+      }
+      if (row.length > 1) lines.push({ points: row, closed: false });
+      return;
+    }
     for (const g of chars) {
       for (const st of g.strokes)
         lines.push({

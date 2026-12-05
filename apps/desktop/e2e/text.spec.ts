@@ -29,6 +29,13 @@ test('text: type it in a single-stroke font, style it, delete and undo (LATER-6)
   await expect(page.getByText('Updating…')).toHaveCount(0);
   if (shots) await page.screenshot({ path: join(shots, 'text.png') });
 
+  // Thread joins every letter of a line along the baseline: two lines, two strokes.
+  await page.getByLabel('Text style').selectOption({ label: 'Thread (connected)' });
+  await expect(page.getByText(/^2 paths · draw/)).toBeVisible();
+  await expect(page.getByText(/each line of text is drawn in one stroke/)).toBeVisible();
+  await expect(page.getByText('Updating…')).toHaveCount(0);
+  if (shots) await page.screenshot({ path: join(shots, 'text-thread.png') });
+
   // ✕ deletes it; Undo brings it back.
   await page.getByRole('button', { name: 'Remove “Hello”' }).click();
   await expect(page.getByTitle('“Hello”')).toHaveCount(0);

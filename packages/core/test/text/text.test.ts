@@ -10,6 +10,7 @@ import {
   nibTextSize,
   TEXT_FONTS,
   processDocument,
+  threadGlyph,
   textLayer,
   withTexts,
   type PlotDocument,
@@ -78,9 +79,10 @@ describe('single-stroke text (LATER-6)', () => {
 });
 
 describe('blackletter for a parallel pen', () => {
-  it('is offered after the Hershey styles', () => {
+  it('is offered after the Hershey styles and Thread', () => {
     expect(TEXT_FONTS.map((f) => f.id)).toEqual([
       ...HERSHEY_FONTS.map((f) => f.id),
+      'thread',
       'blackletter',
       'blackletterOrnate',
       'penGothic',
@@ -251,5 +253,57 @@ describe('text layers in the pipeline', () => {
   it('withTexts replaces the text layers, keeping the artwork', () => {
     const doc = withTexts(withTexts(art(), [item]), [{ ...item, id: 't2' }]);
     expect(doc.layers.map((l) => l.id)).toEqual(['a', 'text-t2']);
+  });
+});
+
+describe('Thread, a connected font', () => {
+  const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const ALL = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+
+  it('is offered as a text style, with every printable character', () => {
+    expect(TEXT_FONTS.find((f) => f.id === 'thread')?.name).toBe('Thread (connected)');
+    expect(threadGlyph('?')).toBeDefined();
+    for (const ch of ALL) expect(threadGlyph(ch), ch).toBeDefined();
+    expect(threadGlyph('§')).toBeUndefined();
+  });
+
+  it('each glyph is drawn from (0, 0) to (advance, 0); letters and figures in one stroke', () => {
+    for (const ch of ALL) {
+      const g = threadGlyph(ch)!;
+      const main = g.strokes[0]!;
+      expect(main[0], ch).toEqual({ x: 0, y: 0 });
+      expect(main[main.length - 1]!.x, ch).toBeCloseTo(g.advance, 9);
+      expect(main[main.length - 1]!.y, ch).toBeCloseTo(0, 9);
+      if (ALNUM.includes(ch)) expect(g.strokes, ch).toHaveLength(1);
+    }
+  });
+
+  it('capitals are the given size; a line of letters is one stroke', () => {
+    const t = layoutText('HELLO WORLD', { font: 'thread', size: 7 });
+    expect(t.lines).toHaveLength(1);
+    const b = bounds(t.lines);
+    expect(b.minY).toBeCloseTo(0);
+    expect(b.maxY).toBeCloseTo(7);
+    const row = t.lines[0]!.points;
+    expect(row[0]).toEqual({ x: 0, y: 7 });
+    expect(row[row.length - 1]!.x).toBeCloseTo(t.width);
+    // Ascenders reach a little above the capitals.
+    expect(bounds(layoutText('Hello', { font: 'thread', size: 7 }).lines).minY).toBeCloseTo(-0.5);
+  });
+
+  it('one stroke per line, with letter spacing bridged along the baseline', () => {
+    const t = layoutText('ab\ncd', { font: 'thread', size: 7, letterSpacing: 2 });
+    expect(t.lines).toHaveLength(2);
+    const plain = layoutText('ab', { font: 'thread', size: 7 });
+    expect(layoutText('ab', { font: 'thread', size: 7, letterSpacing: 2 }).width).toBeCloseTo(
+      plain.width + 2,
+    );
+  });
+
+  it('floating marks are their own strokes', () => {
+    // The colon's top dot and the quotes don't touch the baseline.
+    expect(threadGlyph(':')!.strokes).toHaveLength(2);
+    expect(threadGlyph('"')!.strokes).toHaveLength(3);
+    expect(layoutText('a:b', { font: 'thread', size: 7 }).lines).toHaveLength(2);
   });
 });

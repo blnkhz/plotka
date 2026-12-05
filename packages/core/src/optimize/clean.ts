@@ -12,7 +12,8 @@ export const isDot = (p: Polyline) =>
  * OPT-3: removes line segments (and dots) the pen has already drawn in this list, matching
  * endpoints within `tolerance` mm in either direction. Paths are cut where a duplicate segment is
  * taken out; closed paths that lose a segment become open. Partly overlapping segments that don't
- * share both ends aren't detected.
+ * share both ends aren't detected. A path going back over its own lines is left alone: it does
+ * that to keep the pen down (connected text does), so only earlier paths count.
  */
 export function removeDuplicateSegments(paths: Polyline[], tolerance = 0.01): Polyline[] {
   // Seen segments, indexed under the grid cell of each end. A match is within one cell, so
@@ -54,10 +55,10 @@ export function removeDuplicateSegments(paths: Polyline[], tolerance = 0.01): Po
       const a = pts[i]!;
       const b = pts[(i + 1) % pts.length]!;
       // A segment that collapses to a point within the tolerance adds nothing.
-      const dup = dist(a, b) < tolerance || seenBefore(a, b);
-      keep.push(!dup);
-      if (!dup) add(a, b);
+      keep.push(!(dist(a, b) < tolerance || seenBefore(a, b)));
     }
+    // Added after the whole path is checked, so it doesn't count against itself.
+    for (let i = 0; i < n; i++) if (keep[i]) add(pts[i]!, pts[(i + 1) % pts.length]!);
     if (keep.every(Boolean)) {
       out.push(path);
       continue;

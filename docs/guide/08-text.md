@@ -3,7 +3,7 @@
 Plotters draw text best with single-stroke lettering: each letter is a line the pen draws once,
 instead of an outline that has to be filled. The app has six such styles, from the classic
 Hershey fonts: **Sans**, **Sans bold**, **Serif**, **Serif italic**, **Script** and **Gothic**.
-Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
+**Thread (connected)** joins every letter of a line into one stroke (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
 "parallel pen"), are drawn for a flat-nibbed pen (see below).
 
 ## Adding text
@@ -12,7 +12,7 @@ Click **+ Add text** under the layers (it works with no file open too). A text l
 the top left of the margins and the Fill tab shows its settings:
 
 - **Text**: type it here; new lines start new lines.
-- **Style**: one of the ten fonts.
+- **Style**: one of the eleven fonts.
 - **Size**: the height of capital letters, in mm.
 - **Line spacing** and **Letter spacing**: room between lines (in % of the normal) and extra
   room between letters (in mm).
@@ -23,6 +23,18 @@ don't change it, and it doesn't change how the artwork fits. To move, resize or 
 **✥ Arrange** above the preview (or the **Position** numbers in the Fill tab). Like any layer it
 has its own color, speed and plot checkbox; **✕** in the layer list deletes it (Undo brings it
 back). Text is saved with the project.
+
+## Thread: connected lettering
+
+**Thread (connected)** is a plain monoline sans whose letters all stand on one line running
+along the baseline, so each line of text is drawn as a single stroke without lifting the pen.
+The pen goes back over a stem or a crossbar where it has to, to get to the next part of the
+letter. Letters and figures are always joined to the line. Marks that float, like quotes,
+dashes, the top dot of a colon and the bar of a question mark, are drawn as short strokes of
+their own. The dots on i and j sit on their stems, so they stay joined. **Letter spacing**
+lengthens the line between letters.
+
+Thread has the printable ASCII characters (as the Hershey styles do); others are drawn as "?".
 
 ## Gothic hands for a parallel pen
 
