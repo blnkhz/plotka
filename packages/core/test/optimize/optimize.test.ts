@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  defaultOptimizeSettings,
   improveTwoOpt,
   mergeTouching,
+  optimizePaths,
+  optimizeToolpath,
   orderGreedy,
   PointGrid,
   polylineLength,
@@ -161,5 +164,95 @@ describe('orderGreedy and 2-opt (OPT-1)', () => {
   it('stops at the evaluation budget', () => {
     const paths = randomSegments(500, 11);
     expect(() => improveTwoOpt(paths, { x: 0, y: 0 }, { maxEvaluations: 10 })).not.toThrow();
+  });
+});
+
+describe('keepDirection', () => {
+  const key = (p: Polyline) => p.points.map((q) => `${q.x},${q.y}`).join(' ');
+  /** Every output path is one of the inputs, the same way round. */
+  const sameWayRound = (input: Polyline[], out: Polyline[]) => {
+    const keys = new Set(input.map(key));
+    return out.every((p) => keys.has(key(p)));
+  };
+
+  it('orderGreedy enters open paths only at their start', () => {
+    const out = orderGreedy([line([100, 0], [1, 0])], { x: 0, y: 0 }, true);
+    expect(out[0]!.points[0]).toEqual({ x: 100, y: 0 });
+    const paths = randomSegments(300, 3);
+    const kept = orderGreedy(paths, { x: 0, y: 0 }, true);
+    expect(kept).toHaveLength(300);
+    expect(sameWayRound(paths, kept)).toBe(true);
+  });
+
+  it('2-opt leaves open paths the way round they were', () => {
+    const paths = orderGreedy(randomSegments(300, 4), { x: 0, y: 0 }, true);
+    const out = improveTwoOpt(paths, { x: 0, y: 0 }, { keepDirection: true });
+    expect(sameWayRound(paths, out)).toBe(true);
+    expect(travelDistance(out, { x: 0, y: 0 })).toBeLessThanOrEqual(
+      travelDistance(paths, { x: 0, y: 0 }) + 1e-9,
+    );
+  });
+
+  it('2-opt still reorders runs of closed paths', () => {
+    const ring = (x: number): Polyline => ({
+      points: [
+        { x, y: 0 },
+        { x: x + 1, y: 0 },
+        { x: x + 1, y: 1 },
+      ],
+      closed: true,
+    });
+    const rings = [0, 20, 10, 30].map(ring);
+    const out = improveTwoOpt(rings, { x: -10, y: 0 }, { keepDirection: true });
+    expect(travelDistance(out, { x: -10, y: 0 })).toBeLessThan(
+      travelDistance(rings, { x: -10, y: 0 }),
+    );
+  });
+
+  it('mergeTouching joins only end to start', () => {
+    // b ends where a ends: joining them would turn one round.
+    const a = line([0, 0], [10, 0]);
+    const b = line([20, 0], [10, 0]);
+    expect(mergeTouching([a, b], 0.1, true)).toHaveLength(2);
+    expect(mergeTouching([a, b], 0.1)).toHaveLength(1);
+    // c starts where a ends, d ends where a starts: one line, d → a → c.
+    const c = line([10, 0], [10, 10]);
+    const d = line([-10, 0], [0, 0]);
+    const merged = mergeTouching([a, c, d], 0.1, true);
+    expect(merged).toHaveLength(1);
+    expect(merged[0]!.points).toEqual(line([-10, 0], [0, 0], [10, 0], [10, 10]).points);
+  });
+
+  it('optimizePaths keeps every open line the way round it was', () => {
+    const paths = randomSegments(500, 7);
+    const out = optimizePaths(
+      paths,
+      { x: 0, y: 0 },
+      {
+        ...defaultOptimizeSettings(),
+        merge: false,
+        simplify: false,
+        keepDirection: true,
+      },
+    );
+    expect(out).toHaveLength(500);
+    expect(sameWayRound(paths, out)).toBe(true);
+  });
+
+  it("optimizeToolpath uses each layer's setting", () => {
+    const far = [line([100, 0], [1, 0])];
+    const out = optimizeToolpath(
+      {
+        layers: [
+          { layerId: 'a', paths: far },
+          { layerId: 'b', paths: far, keepDirection: true },
+        ],
+      },
+      defaultOptimizeSettings(),
+      { x: 100, y: 0 },
+    );
+    // Layer a starts at the near end (100, 0) from home: no reversal needed either way. From
+    // there the pen is at (1, 0); layer b would be nearer reversed, but keeps its direction.
+    expect(out.layers[1]!.paths[0]!.points[0]).toEqual({ x: 100, y: 0 });
   });
 });

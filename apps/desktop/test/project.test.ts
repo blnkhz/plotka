@@ -38,6 +38,7 @@ const sample = (): ProjectData => ({
         fill: { type: 'dots', spacing: 0.8, angle: 30, inset: 0.2, connect: false, jitter: 0.5 },
         passes: { ...defaultPassSettings(), count: 4, colors: ['#112233'] },
         hideCovered: false,
+        keepDirection: true,
       },
     },
   },
@@ -395,6 +396,40 @@ describe('project files (PROJ-1)', () => {
     expect(parseFill({ ...base, roundTurns: true })?.roundTurns).toBe(true);
     expect(parseFill(base)?.roundTurns).toBeUndefined();
     expect(parseFill({ ...base, roundTurns: 'yes' })?.roundTurns).toBeUndefined();
+  });
+
+  it('reads the motif rows settings back, and ignores bad ones', () => {
+    const motifs = {
+      type: 'motifs',
+      spacing: 8,
+      angle: 0,
+      inset: 0,
+      connect: false,
+      motif: 'chevron',
+      motifFacing: 'left',
+      motifSweep: 200,
+      motifStep: 35,
+      sizeLevels: 2,
+      sizeMin: 40,
+      rowShift: 0,
+      accents: 10,
+      accentKind: 'mix',
+      seed: 7,
+      cutMotifs: true,
+      raggedEdges: 60,
+    };
+    expect(parseFill(motifs)).toMatchObject(motifs);
+    const bad = parseFill({
+      ...motifs,
+      motif: 'star',
+      motifFacing: 'sideways',
+      sizeLevels: 'many',
+      accentKind: 'confetti',
+    });
+    expect(bad?.motif).toBeUndefined();
+    expect(bad?.accentKind).toBeUndefined();
+    expect(bad?.motifFacing).toBeUndefined();
+    expect(bad?.sizeLevels).toBeUndefined();
   });
 
   it('mergeDefaults keeps nested defaults and only same-type values', () => {

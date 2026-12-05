@@ -97,7 +97,10 @@ export function optimizeToolpath(
   let pos = home;
   return {
     layers: tp.layers.map((layer) => {
-      const paths = optimizePaths(layer.paths, pos, settings);
+      const paths = optimizePaths(layer.paths, pos, {
+        ...settings,
+        keepDirection: !!layer.keepDirection,
+      });
       const last = paths[paths.length - 1];
       if (last) pos = last.closed ? last.points[0]! : last.points[last.points.length - 1]!;
       return { ...layer, paths };

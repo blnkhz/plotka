@@ -58,6 +58,12 @@ describe('toolpath and stats (PREVIEW-3)', () => {
     // Outlines are added by the fills step, not buildToolpath.
     expect(buildToolpath(applyFills(d)).layers[0]!.paths).toHaveLength(3);
   });
+  it("carries the layer's keepDirection", () => {
+    const d = twoPathDoc();
+    expect(buildToolpath(d).layers[0]!.keepDirection).toBeUndefined();
+    d.layers[0]!.settings.keepDirection = true;
+    expect(buildToolpath(d).layers[0]!.keepDirection).toBe(true);
+  });
   it('distances, lifts and path count', () => {
     const s = toolpathStats(buildToolpath(twoPathDoc()), limits, () => ({
       penDown: 100,
