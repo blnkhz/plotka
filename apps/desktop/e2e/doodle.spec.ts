@@ -37,6 +37,16 @@ test('doodle, turn it into vectors, then tile it', async () => {
   if (shots) await page.screenshot({ path: join(shots, 'doodle-lines.png') });
   await page.getByRole('button', { name: 'Curves' }).click();
 
+  // Noise: the lines wander, but the count stays that of the clean curves.
+  const counted = await page.getByText(/2 strokes → \d+ curves/).textContent();
+  await expect(page.getByText('off', { exact: true })).toBeVisible();
+  await page.getByLabel('Noise').fill('3');
+  await expect(page.getByText('3 mm', { exact: true })).toBeVisible();
+  await expect(page.getByText(counted!)).toBeVisible();
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-noise.png') });
+  await expect(page.getByText('For everything. Select shapes to change only those.')).toBeVisible();
+  await page.getByLabel('Noise').fill('0');
+
   await page.getByRole('button', { name: 'Use drawing' }).click();
   await expect(page.getByRole('button', { name: 'Edit doodle…' })).toBeVisible();
 
@@ -334,5 +344,68 @@ test('doodle: place basic shapes, move them and combine them', async () => {
   await page.mouse.click(cx - 200, cy);
   await page.keyboard.press('Backspace');
   await expect(pad.getByText(/^0 strokes →/)).toBeVisible();
+  await app.close();
+});
+
+test('doodle: vector settings change only the selected shapes, or all of them', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.locator('#root > div').waitFor();
+  await page.getByRole('button', { name: 'Doodle…' }).click();
+  const pad = page.getByRole('dialog', { name: 'Doodle' });
+  const box = (await page.getByTestId('doodle-canvas').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const noise = pad.getByLabel('Noise');
+  const fill = pad.getByLabel('Fill closed shapes');
+  const shown = (text: string) => expect(pad.getByText(text, { exact: true })).toBeVisible();
+  const rect = () => page.mouse.click(cx - 150, cy);
+  const ellipse = () => page.mouse.click(cx + 150, cy);
+  const nothing = () => page.mouse.click(cx, cy - 250);
+
+  // A rectangle, then an ellipse: the new ellipse is selected.
+  await pad.getByRole('button', { name: 'Rectangle' }).click();
+  await rect();
+  await pad.getByRole('button', { name: 'Ellipse' }).click();
+  await ellipse();
+  await shown('For the selected shape only.');
+  await noise.fill('4');
+  await shown('4 mm');
+  await fill.check();
+  // Still selected after the changes.
+  await shown('For the selected shape only.');
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-noise-selected.png') });
+
+  // The rectangle has neither; the ellipse keeps both.
+  await rect();
+  await shown('off');
+  await expect(fill).not.toBeChecked();
+  await ellipse();
+  await shown('4 mm');
+  await expect(fill).toBeChecked();
+
+  // Undo takes the ellipse's fill away again, then its noise.
+  await pad.getByRole('button', { name: 'Undo' }).click();
+  await ellipse();
+  await expect(fill).not.toBeChecked();
+  await shown('4 mm');
+  await pad.getByRole('button', { name: 'Undo' }).click();
+  await ellipse();
+  await shown('off');
+
+  // Nothing selected: the controls are for everything.
+  await rect();
+  await noise.fill('2');
+  await nothing();
+  await shown('For everything. Select shapes to change only those.');
+  await fill.check();
+  await noise.fill('1');
+  await rect();
+  await expect(fill).toBeChecked();
+  await shown('1 mm'); // its own 2 mm gave way to everything's
+  await ellipse();
+  await expect(fill).toBeChecked();
+  await shown('1 mm');
   await app.close();
 });

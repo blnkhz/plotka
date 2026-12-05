@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeKey } from '../lib/useThemeKey';
 import {
   isDoodleShape,
+  MAX_DOODLE_NOISE,
+  itemSettings,
+  withItemSettings,
+  withoutItemSettings,
+  type DoodleSettings,
   moveItem,
   primitiveStroke,
   strokeNear,
@@ -118,19 +123,33 @@ export function DoodlePad() {
     [doodles, editing],
   );
   const shapes = useMemo(() => strokes.map((s) => itemShape(s, settings)), [strokes, settings]);
-  // Placed shapes aren't fitted, so they don't count towards "strokes → curves".
-  const segmentCount = processed.reduce(
-    (n, p, i) =>
-      n +
-      (!p || itemStrokes(strokes[i]!).every((s) => s.exact)
-        ? 0
-        : p.kind === 'curves'
-          ? p.curves.length
-          : p.kind === 'shape'
-            ? p.rings.reduce((m, r) => m + r.length, 0)
-            : p.points.length - 1),
-    0,
+  // The count is of the clean curves or lines: noise only cuts them into fine pieces.
+  const clean = useMemo(
+    () =>
+      strokes.some((s) => itemSettings(s, settings).noise > 0)
+        ? strokes.map((s) => processItem(s, settings, false))
+        : null,
+    [strokes, settings],
   );
+  // Placed shapes aren't fitted, so they don't count towards "strokes → curves". Items can
+  // have their own style: curves and lines are counted apart.
+  const counts = { curves: 0, lines: 0 };
+  (clean ?? processed).forEach((p, i) => {
+    if (!p || itemStrokes(strokes[i]!).every((s) => s.exact)) return;
+    if (p.kind === 'curves') counts.curves += p.curves.length;
+    else if (itemSettings(strokes[i]!, settings).style === 'curves' && p.kind === 'shape')
+      // A combined shape of curves is drawn as fine lines: count its points as curves.
+      counts.curves += p.rings.reduce((m, r) => m + r.length, 0);
+    else
+      counts.lines +=
+        p.kind === 'shape' ? p.rings.reduce((m, r) => m + r.length, 0) : p.points.length - 1;
+  });
+  const segments =
+    counts.curves && counts.lines
+      ? `${counts.curves} curves, ${counts.lines} lines`
+      : counts.lines || (!counts.curves && settings.style === 'lines')
+        ? `${counts.lines} lines`
+        : `${counts.curves} curves`;
 
   const setStrokes = useStore((s) => s.setDoodleItems);
   // Selected items (indices), for the version of the doodle they were picked in: any other
@@ -215,13 +234,14 @@ export function DoodlePad() {
       if (drag?.ids.includes(i)) ctx.translate(drag.dx, drag.dy);
       ctx.beginPath();
       tracePath(ctx, p);
-      const filled = p.closed && settings.fillClosed;
+      const own = itemSettings(strokes[i]!, settings);
+      const filled = p.closed && own.fillClosed;
       if (filled) {
         ctx.fillStyle = 'rgba(0,0,0,0.12)';
         ctx.fill('evenodd');
       }
       // A filled shape without its outline shows as the tint only.
-      if (!filled || settings.keepOutlines) ctx.stroke();
+      if (!filled || own.keepOutlines) ctx.stroke();
       ctx.restore();
     });
     // Selected shapes: outlined in the accent colour.
@@ -257,18 +277,7 @@ export function DoodlePad() {
       ctx.closePath();
       ctx.stroke();
     }
-  }, [
-    shapeKind,
-    processed,
-    strokes,
-    others,
-    selected,
-    settings.fillClosed,
-    settings.keepOutlines,
-    showRaw,
-    showOthers,
-    size,
-  ]);
+  }, [shapeKind, processed, strokes, others, selected, settings, showRaw, showOthers, size]);
 
   const themeKey = useThemeKey();
   useEffect(draw, [draw, themeKey]);
@@ -354,7 +363,13 @@ export function DoodlePad() {
   };
   const combine = (op: BooleanOp) => {
     const ids = [...selected].sort((a, b) => a - b);
-    const shape: DoodleItem = { op, items: ids.map((i) => strokes[i]!) };
+    // The combined shape takes the bottom shape's own settings, for all of it.
+    const bottom = strokes[ids[0]!]!.settings;
+    const shape: DoodleItem = {
+      op,
+      items: ids.map((i) => strokes[i]!),
+      ...(bottom ? { settings: bottom } : {}),
+    };
     if (!processItem(shape, settings)) {
       setNote(
         op === 'intersect' ? "These shapes don't overlap." : 'Nothing would be left of them.',
@@ -372,12 +387,43 @@ export function DoodlePad() {
   const separate = () => {
     if (!single || !isDoodleShape(single)) return;
     const i = selected[0]!;
-    const next = [...strokes.slice(0, i), ...single.items, ...strokes.slice(i + 1)];
+    // The combined shape's own settings went for all of it: the pieces keep them, so nothing
+    // changes when it's separated.
+    const pieces = single.items.map((it) =>
+      single.settings ? withItemSettings(it, single.settings) : it,
+    );
+    const next = [...strokes.slice(0, i), ...pieces, ...strokes.slice(i + 1)];
     setStrokes(next);
     select(
       next,
       single.items.map((_, k) => i + k),
     );
+  };
+  // Settings belong to each item: the controls show and change the selected ones. With
+  // nothing selected they change the doodle's, which every item follows (their own values for
+  // that setting are dropped) and new items get.
+  const shown = selected.length ? itemSettings(strokes[selected[0]!]!, settings) : settings;
+  // One drag of a slider is one undo step.
+  const gesture = useRef(false);
+  const change = (patch: Partial<DoodleSettings>, dragging = false) => {
+    const continuing = dragging && gesture.current;
+    gesture.current = dragging;
+    if (selected.length) {
+      const next = strokes.map((it, i) =>
+        selected.includes(i) ? withItemSettings(it, patch) : it,
+      );
+      setStrokes(next, continuing);
+      // Keep the selection: it belongs to the item list, which just changed.
+      select(next, selected);
+      return;
+    }
+    setDoodleSettings(patch);
+    const keys = Object.keys(patch) as (keyof DoodleSettings)[];
+    const next = strokes.map((it) => withoutItemSettings(it, keys));
+    if (next.some((it, i) => it !== strokes[i])) setStrokes(next, continuing);
+  };
+  const endGesture = () => {
+    gesture.current = false;
   };
   const closedCount = shapes.filter((sh) => sh?.length).length;
   const drawn = strokes.flatMap(itemStrokes);
@@ -404,9 +450,7 @@ export function DoodlePad() {
         <strong>{editedName ?? 'New doodle'}</strong>
         <span className={styles.muted}>
           {(strokeCount > 0 || placedCount === 0) &&
-            `${strokeCount} ${strokeCount === 1 ? 'stroke' : 'strokes'} → ${segmentCount} ${
-              settings.style === 'curves' ? 'curves' : 'lines'
-            }`}
+            `${strokeCount} ${strokeCount === 1 ? 'stroke' : 'strokes'} → ${segments}`}
           {strokeCount > 0 && placedCount > 0 && ' · '}
           {placedCount > 0 && `${placedCount} ${placedCount === 1 ? 'shape' : 'shapes'}`}
         </span>
@@ -618,9 +662,14 @@ export function DoodlePad() {
             )}
           </Section>
           <Section title="Vectors" help="doodle#turning-strokes-into-vectors">
+            <p className={styles.muted}>
+              {selected.length
+                ? `For the ${selected.length === 1 ? 'selected shape' : `${selected.length} selected shapes`} only.`
+                : 'For everything. Select shapes to change only those.'}
+            </p>
             <Row label="Style">
               <Segmented
-                value={settings.style}
+                value={shown.style}
                 options={[
                   { value: 'curves', label: 'Curves', title: 'Smooth Bézier curves' },
                   {
@@ -629,7 +678,7 @@ export function DoodlePad() {
                     title: 'Straight segments between points',
                   },
                 ]}
-                onChange={(style) => setDoodleSettings({ style })}
+                onChange={(style) => change({ style })}
               />
             </Row>
             <Row label="Smoothing">
@@ -638,17 +687,36 @@ export function DoodlePad() {
                 aria-label="Smoothing"
                 min={0}
                 max={100}
-                value={settings.smoothing}
-                onChange={(e) => setDoodleSettings({ smoothing: Number(e.target.value) })}
+                value={shown.smoothing}
+                onChange={(e) => change({ smoothing: Number(e.target.value) }, true)}
+                onPointerUp={endGesture}
+                onKeyUp={endGesture}
+                onBlur={endGesture}
               />
-              <span className={styles.muted}>{settings.smoothing}</span>
+              <span className={styles.muted}>{shown.smoothing}</span>
+            </Row>
+            <Row label="Noise">
+              <input
+                type="range"
+                aria-label="Noise"
+                title="Let the lines wander, like a shaky hand: how far they move, in mm. Outlines and their fills move together."
+                min={0}
+                max={MAX_DOODLE_NOISE}
+                step={0.1}
+                value={shown.noise}
+                onChange={(e) => change({ noise: Number(e.target.value) }, true)}
+                onPointerUp={endGesture}
+                onKeyUp={endGesture}
+                onBlur={endGesture}
+              />
+              <span className={styles.muted}>{shown.noise ? `${shown.noise} mm` : 'off'}</span>
             </Row>
             <Row label="">
               <label className={styles.check} title="Don't round off sharp turns">
                 <input
                   type="checkbox"
-                  checked={settings.keepCorners}
-                  onChange={(e) => setDoodleSettings({ keepCorners: e.target.checked })}
+                  checked={shown.keepCorners}
+                  onChange={(e) => change({ keepCorners: e.target.checked })}
                 />
                 Keep sharp corners
               </label>
@@ -660,8 +728,8 @@ export function DoodlePad() {
               >
                 <input
                   type="checkbox"
-                  checked={settings.closeGap > 0}
-                  onChange={(e) => setDoodleSettings({ closeGap: e.target.checked ? 3 : 0 })}
+                  checked={shown.closeGap > 0}
+                  onChange={(e) => change({ closeGap: e.target.checked ? 3 : 0 })}
                 />
                 Close shapes when the ends meet
               </label>
@@ -673,9 +741,9 @@ export function DoodlePad() {
               >
                 <input
                   type="checkbox"
-                  checked={settings.fillClosed}
-                  disabled={settings.closeGap === 0}
-                  onChange={(e) => setDoodleSettings({ fillClosed: e.target.checked })}
+                  checked={shown.fillClosed}
+                  disabled={shown.closeGap === 0}
+                  onChange={(e) => change({ fillClosed: e.target.checked })}
                 />
                 Fill closed shapes
               </label>
@@ -687,9 +755,9 @@ export function DoodlePad() {
               >
                 <input
                   type="checkbox"
-                  checked={settings.keepOutlines}
-                  disabled={settings.closeGap === 0 || !settings.fillClosed}
-                  onChange={(e) => setDoodleSettings({ keepOutlines: e.target.checked })}
+                  checked={shown.keepOutlines}
+                  disabled={shown.closeGap === 0 || !shown.fillClosed}
+                  onChange={(e) => change({ keepOutlines: e.target.checked })}
                 />
                 Keep outlines
               </label>

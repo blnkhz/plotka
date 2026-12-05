@@ -6,7 +6,7 @@ import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-go
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
 import { strokeOutline } from '../geometry/polygon';
-import { perlin } from '../fills/wavy';
+import { wobble } from '../geometry/wobble';
 import { THREAD_CAP, THREAD_OUTLINE_WIDTH, threadGlyph, threadOutlineGlyph } from './thread';
 
 /**
@@ -208,30 +208,6 @@ function ringArea(ring: Vec2[]): number {
 
 /** The default outline weight, % of the capital height. */
 export const DEFAULT_OUTLINE_WEIGHT = 6;
-
-/**
- * Moves lines about by smooth noise: every point by the same field, so lines that meet still
- * meet. `amount` mm at most (about), features about `scale` mm across. Lines are resampled
- * `step` mm apart first so straight lines bend too.
- */
-function wobble(lines: Vec2[][], amount: number, scale: number, step: number): Vec2[][] {
-  const n = perlin(7);
-  const move = (p: Vec2): Vec2 => ({
-    x: p.x + amount * n(p.x / scale, p.y / scale),
-    y: p.y + amount * n(p.x / scale + 31.7, p.y / scale + 17.3),
-  });
-  return lines.map((l) => {
-    const out: Vec2[] = [move(l[0]!)];
-    for (let i = 1; i < l.length; i++) {
-      const a = l[i - 1]!;
-      const b = l[i]!;
-      const k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
-      for (let j = 1; j <= k; j++)
-        out.push(move({ x: a.x + ((b.x - a.x) * j) / k, y: a.y + ((b.y - a.y) * j) / k }));
-    }
-    return out;
-  });
-}
 
 /** A font's units: where capitals start above the baseline, their height and line height. */
 type Metrics = { capTop: number; capHeight: number; lineHeight: number };

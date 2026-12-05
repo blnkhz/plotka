@@ -7,6 +7,7 @@ import {
   MARK_SHAPES,
   type DitherSettings,
   defaultDoodleSettings,
+  MAX_DOODLE_NOISE,
   defaultFillSettings,
   defaultOptimizeSettings,
   defaultPageSetup,
@@ -312,6 +313,29 @@ function parsePipeline(v: unknown): PipelineStep[] {
 const BOOLEAN_OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
 
 /** Doodle strokes and combined shapes (a tree of them); damaged entries are left out. */
+/**
+ * A doodle item's own settings: only the ones that are there and of the right kind, clamped.
+ * Undefined when there are none.
+ */
+function parseItemSettings(v: unknown): Partial<DoodleSettings> | undefined {
+  if (!isObj(v)) return undefined;
+  const d = defaultDoodleSettings();
+  const out: Record<string, unknown> = {};
+  for (const k of Object.keys(d) as (keyof DoodleSettings)[]) {
+    const x = v[k];
+    if (typeof d[k] === 'number' ? isNum(x) : typeof x === typeof d[k]) out[k] = x;
+  }
+  if (out['style'] !== undefined && out['style'] !== 'curves' && out['style'] !== 'lines')
+    delete out['style'];
+  const clamp = (k: string, lo: number, hi: number) => {
+    if (isNum(out[k])) out[k] = Math.min(Math.max(out[k] as number, lo), hi);
+  };
+  clamp('smoothing', 0, 100);
+  clamp('closeGap', 0, 1000);
+  clamp('noise', 0, MAX_DOODLE_NOISE);
+  return Object.keys(out).length ? (out as Partial<DoodleSettings>) : undefined;
+}
+
 function parseStrokes(v: unknown, depth = 0): DoodleItem[] {
   if (!Array.isArray(v) || depth > 50) return [];
   return v
@@ -319,14 +343,21 @@ function parseStrokes(v: unknown, depth = 0): DoodleItem[] {
       if (!isObj(s)) return null;
       if (BOOLEAN_OPS.includes(s['op'] as BooleanOp)) {
         const items = parseStrokes(s['items'], depth + 1);
-        return items.length ? { op: s['op'] as BooleanOp, items } : null;
+        if (!items.length) return null;
+        const own = parseItemSettings(s['settings']);
+        return { op: s['op'] as BooleanOp, items, ...(own ? { settings: own } : {}) };
       }
       if (!Array.isArray(s['points'])) return null;
       const points = s['points']
         .filter((p): p is Obj => isObj(p) && isNum(p['x']) && isNum(p['y']))
         .map((p) => ({ x: p['x'] as number, y: p['y'] as number }));
       if (!points.length) return null;
-      return s['exact'] === true ? { points, exact: true } : { points };
+      const own = parseItemSettings(s['settings']);
+      return {
+        points,
+        ...(s['exact'] === true ? { exact: true } : {}),
+        ...(own ? { settings: own } : {}),
+      };
     })
     .filter((s): s is DoodleItem => !!s);
 }

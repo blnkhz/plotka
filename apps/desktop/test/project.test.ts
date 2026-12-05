@@ -288,6 +288,38 @@ describe('project files (PROJ-1)', () => {
     expect(empty).toMatchObject({ id: 'empty', name: 'Layer 1', strokes: [] });
   });
 
+  it("keeps each doodle item's own settings, checked and clamped", () => {
+    const raw = JSON.parse(serializeProject(sample())) as { doodles: Record<string, unknown>[] };
+    const points = [
+      { x: 0, y: 0 },
+      { x: 9, y: 0 },
+      { x: 9, y: 9 },
+    ];
+    raw.doodles[0]!['strokes'] = [
+      { points, settings: { noise: 2.5, style: 'lines', smoothing: 70 } },
+      { points, exact: true, settings: { noise: 40, smoothing: -5, fillClosed: true } },
+      { points, settings: { noise: 'lots', style: 'wavy', keepCorners: 1 } },
+      {
+        op: 'union',
+        items: [{ points, settings: { noise: 1 } }, { points }],
+        settings: { noise: 3 },
+      },
+    ];
+    const [a, b, c, d] = parseProject(JSON.stringify(raw)).doodles[0]!.strokes;
+    expect(a).toEqual({ points, settings: { noise: 2.5, style: 'lines', smoothing: 70 } });
+    expect(b).toEqual({
+      points,
+      exact: true,
+      settings: { noise: 10, smoothing: 0, fillClosed: true },
+    });
+    expect(c).toEqual({ points });
+    expect(d).toEqual({
+      op: 'union',
+      items: [{ points, settings: { noise: 1 } }, { points }],
+      settings: { noise: 3 },
+    });
+  });
+
   it('leaves out damaged layer duplicates', () => {
     const raw = JSON.parse(serializeProject(sample())) as { layerCopies: unknown[] };
     const good = raw.layerCopies[0];
