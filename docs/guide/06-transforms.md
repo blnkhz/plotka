@@ -23,8 +23,12 @@ Repeats the artwork on a grid.
 - **Mirror**: flip every other column, every other row, or both (a checkerboard).
 - **Tile rotation**, **Rotation step**: turn every tile, and add an extra turn per tile.
 - **Grid angle**: turn the whole grid.
-- **Rotation jitter**, **Size jitter**: random variation per tile. **Seed** picks a different
-  random pattern; the same seed always gives the same result.
+- **Rotation jitter**, **Size jitter**: random variation per tile.
+- **Leave out**: leaves this share of the tiles out at random, for a scattered, hand-placed look.
+  The tiles that stay don't move or change.
+- **Seed** picks a different random pattern; the same seed always gives the same result. Each
+  tile's chance of being left out belongs to its place in the grid, so adding rows or columns
+  keeps the gaps you already have.
 
 ## Symmetry
 
@@ -118,6 +122,12 @@ Settings:
   bigger artwork overlap its neighbors for a woven look.
 - **Trim to a rectangle**: cuts the pattern to a clean rectangle. Off keeps whole pieces with a
   ragged edge.
+- **Rotation jitter**, **Size jitter**: turn and resize each copy at random, about its own
+  middle. With **Clip to its piece** on, the clipping happens first, so smaller copies leave
+  gaps around them and bigger ones reach into their neighbours.
+- **Leave out**: leaves this share of the copies out at random.
+- **Seed** picks a different random pattern. As with Tile, each copy keeps its random numbers
+  when the rows or columns change.
 
 Tip: lopsided artwork shows the turns and mirrors best. A perfectly symmetric shape looks the
 same however it's turned.

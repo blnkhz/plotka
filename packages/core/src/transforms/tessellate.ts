@@ -25,6 +25,7 @@ import {
   latticeBasis,
   WALLPAPER_GROUPS,
 } from './wallpaper';
+import { copyRandom } from './random';
 
 /** Stop adding copies past this many output points. */
 export const MAX_TESSELLATE_POINTS = 2_000_000;
@@ -153,6 +154,50 @@ export const tessellate: TransformDef = {
       suffix: '%',
     },
     {
+      key: 'rotationJitter',
+      label: 'Rotation jitter',
+      type: 'number',
+      default: 0,
+      min: 0,
+      max: 180,
+      step: 1,
+      suffix: '°',
+      help: 'Random turn per copy, up to this much either way, about its own middle.',
+    },
+    {
+      key: 'scaleJitter',
+      label: 'Size jitter',
+      type: 'number',
+      default: 0,
+      min: 0,
+      max: 90,
+      step: 1,
+      suffix: '%',
+      help: 'Random size change per copy, up to this much either way.',
+    },
+    {
+      key: 'dropout',
+      label: 'Leave out',
+      type: 'number',
+      default: 0,
+      min: 0,
+      max: 100,
+      step: 1,
+      suffix: '%',
+      help: 'Leave this share of the copies out, at random (from the seed).',
+    },
+    {
+      key: 'seed',
+      label: 'Seed',
+      type: 'number',
+      default: 1,
+      min: 0,
+      max: 999999,
+      step: 1,
+      integer: true,
+      help: 'Change for a different random result. The same seed always gives the same pattern.',
+    },
+    {
       key: 'clip',
       label: 'Clip to its piece',
       type: 'boolean',
@@ -233,14 +278,20 @@ export const tessellate: TransformDef = {
     const jMax = Math.ceil(H / Math.abs(b.y)) + 1;
     const iShift = Math.ceil((jMax * Math.abs(b.x)) / Math.hypot(a.x, a.y)) + 1;
 
+    const seed = Math.round(num(p, 'seed', 1));
+    const rotationJitter = num(p, 'rotationJitter', 0);
+    const scaleJitter = num(p, 'scaleJitter', 0) / 100;
+    const dropout = num(p, 'dropout', 0) / 100;
     const layers: Layer[] = motif.layers.map((l) => ({ ...l, strokes: [], fills: [] }));
+    // Every copy's piece, left-out ones included (see Tile).
+    const frame = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     let copies = 0;
     let stopped = false;
     // Ops can move the piece up to a cell away, so look one extra cell beyond each side.
     outer: for (let j = -2; j <= jMax + 1; j++)
       for (let i = -2 - iShift; i <= columns + iShift + 1; i++)
-        for (const g of ops) {
-          const m = multiply(translate(i * a.x + j * b.x, i * a.y + j * b.y), g);
+        for (const [k, g] of ops.entries()) {
+          let m = multiply(translate(i * a.x + j * b.x, i * a.y + j * b.y), g);
           const piece = region.map((q) => applyToPoint(m, q.x, q.y));
           const pb = polyBounds(piece);
           if (trim) {
@@ -252,6 +303,25 @@ export const tessellate: TransformDef = {
           if (copies >= maxCopies) {
             stopped = true;
             break outer;
+          }
+          // Each copy's random numbers come from its cell and op, so they stay put when the
+          // rows or columns change.
+          if (dropout > 0) {
+            frame.minX = Math.min(frame.minX, pb.minX);
+            frame.minY = Math.min(frame.minY, pb.minY);
+            frame.maxX = Math.max(frame.maxX, pb.maxX);
+            frame.maxY = Math.max(frame.maxY, pb.maxY);
+            if (copyRandom(seed, 1, i, j, k) < dropout) continue;
+          }
+          if (rotationJitter || scaleJitter) {
+            // Turned and resized about the piece's middle, after it's placed.
+            const jr = (copyRandom(seed, 2, i, j, k) * 2 - 1) * rotationJitter;
+            const js = 1 + (copyRandom(seed, 3, i, j, k) * 2 - 1) * scaleJitter;
+            const c = applyToPoint(m, rc.x, rc.y);
+            m = multiply(
+              multiply(translate(c.x, c.y), multiply(rotate(jr), scaleMatrix(js))),
+              multiply(translate(-c.x, -c.y), m),
+            );
           }
           motif.layers.forEach((l, li) => {
             const out = layers[li]!;
@@ -286,6 +356,10 @@ export const tessellate: TransformDef = {
           `Tessellate stopped at ${copies} copies to keep the app responsive. Try fewer rows or columns.`,
         ],
       };
+    if (dropout > 0 && Number.isFinite(frame.minX)) {
+      const f = trim ? { minX: 0, minY: 0, maxX: W, maxY: H } : frame;
+      return { ...result, frame: f, width: f.maxX - f.minX, height: f.maxY - f.minY };
+    }
     const out = documentBounds(result);
     return isEmptyBounds(out)
       ? { ...result, width: W, height: H }

@@ -133,3 +133,44 @@ describe('tile', () => {
     expect(out.warnings.some((w) => /Tile stopped/.test(w))).toBe(true);
   });
 });
+
+describe('tile: leave out', () => {
+  it('leaves out about that share of tiles, the same ones for the same seed', () => {
+    const n = (params: PipelineStep['params']) =>
+      tileStarts(applyTransforms(motif(), [step({ columns: 20, rows: 20, ...params })])).length;
+    expect(n({ dropout: 0 })).toBe(400);
+    const half = n({ dropout: 50 });
+    expect(half).toBeGreaterThan(160);
+    expect(half).toBeLessThan(240);
+    expect(n({ dropout: 50 })).toBe(half);
+    expect(n({ dropout: 100 })).toBe(0);
+    expect(n({ dropout: 50, seed: 2 })).not.toBe(half);
+  });
+
+  it("doesn't change where the kept tiles go, or their jitter", () => {
+    const params = { columns: 6, rows: 6, rotationJitter: 30, scaleJitter: 20, seed: 3 };
+    const all = tileStarts(applyTransforms(motif(), [step(params)])).map(round);
+    const some = tileStarts(applyTransforms(motif(), [step({ ...params, dropout: 40 })])).map(
+      round,
+    );
+    expect(some.length).toBeLessThan(all.length);
+    for (const p of some) expect(all).toContainEqual(p);
+  });
+
+  it('keeps the same tiles when the grid grows', () => {
+    const at = (columns: number) =>
+      tileStarts(applyTransforms(motif(), [step({ columns, rows: 4, dropout: 50 })])).map(round);
+    const small = at(4);
+    const big = at(8);
+    for (const p of small) expect(big).toContainEqual(p);
+  });
+
+  it('frames the whole grid, so the page fit keeps its size when edge tiles go', () => {
+    const all = applyTransforms(motif(), [step({ columns: 5, rows: 5 })]);
+    const some = applyTransforms(motif(), [step({ columns: 5, rows: 5, dropout: 60 })]);
+    const b = documentBounds(all);
+    for (const k of ['minX', 'minY', 'maxX', 'maxY'] as const)
+      expect(some.frame![k]).toBeCloseTo(b[k]);
+    expect(applyTransforms(motif(), [step({ columns: 5, rows: 5 })]).frame).toBeUndefined();
+  });
+});

@@ -74,5 +74,5 @@ overlapping crescents, with a stepped outline and the odd accent.
 ## Later
 
 - Per-row sweep and facing variation.
-- A scatter transform: seeded dropout and size variation for each copy that Tile and
-  Tessellate make.
+- A scatter transform: done as settings of Tile and Tessellate (see
+  `docs/dev/plans/scatter.md`).

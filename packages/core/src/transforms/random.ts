@@ -9,3 +9,14 @@ export function seededRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/**
+ * A random number in [0, 1) for one copy, from the seed and the copy's own coordinates (grid
+ * cell, symmetry op…), with `salt` keeping separate uses apart. A copy keeps its number when
+ * other settings change how many copies there are.
+ */
+export function copyRandom(seed: number, salt: number, ...at: number[]): number {
+  let h = Math.imul((seed | 0) ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(salt + 1, 0xc2b2ae35);
+  for (const n of at) h = Math.imul(h ^ (n | 0), 0x27d4eb2f) ^ (h >>> 15);
+  return seededRandom(h)();
+}

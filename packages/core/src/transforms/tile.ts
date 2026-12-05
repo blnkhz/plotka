@@ -1,5 +1,6 @@
 import { documentBounds, isEmptyBounds } from '../geometry/bounds';
 import {
+  applyToPoint,
   IDENTITY,
   multiply,
   rotate,
@@ -9,7 +10,7 @@ import {
 } from '../geometry/matrix';
 import { transformFill, transformPolyline } from '../geometry/transform-doc';
 import type { Layer, PlotDocument } from '../model';
-import { seededRandom } from './random';
+import { copyRandom, seededRandom } from './random';
 import type { ParamValues, TransformDef } from './types';
 
 /** Stop adding tiles past this many output points. */
@@ -162,6 +163,17 @@ export const tile: TransformDef = {
       help: 'Random size change per tile, up to this much either way.',
     },
     {
+      key: 'dropout',
+      label: 'Leave out',
+      type: 'number',
+      default: 0,
+      min: 0,
+      max: 100,
+      step: 1,
+      suffix: '%',
+      help: 'Leave this share of the copies out, at random (from the seed).',
+    },
+    {
       key: 'seed',
       label: 'Seed',
       type: 'number',
@@ -190,7 +202,9 @@ export const tile: TransformDef = {
     const rotationStep = num(p, 'rotationStep', 0);
     const rotationJitter = num(p, 'rotationJitter', 0);
     const scaleJitter = num(p, 'scaleJitter', 0) / 100;
-    const rand = seededRandom(Math.round(num(p, 'seed', 1)));
+    const seed = Math.round(num(p, 'seed', 1));
+    const rand = seededRandom(seed);
+    const dropout = num(p, 'dropout', 0) / 100;
     const cx = (bounds.minX + bounds.maxX) / 2;
     const cy = (bounds.minY + bounds.maxY) / 2;
 
@@ -209,6 +223,15 @@ export const tile: TransformDef = {
     const maxTiles = Math.max(1, Math.floor(MAX_TILE_POINTS / Math.max(1, motifPoints)));
 
     const layers: Layer[] = doc.layers.map((l) => ({ ...l, strokes: [], fills: [] }));
+    // The whole grid, left-out tiles included: with Leave out, the page fit places this, so
+    // the pattern doesn't jump in size when the outer tiles happen to be left out.
+    const corners = [
+      [bounds.minX, bounds.minY],
+      [bounds.maxX, bounds.minY],
+      [bounds.maxX, bounds.maxY],
+      [bounds.minX, bounds.maxY],
+    ] as const;
+    const frame = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     let placed = 0;
     outer: for (let r = 0; r < rows; r++)
       for (let c = 0; c < columns; c++) {
@@ -218,6 +241,9 @@ export const tile: TransformDef = {
         // doesn't reshuffle the others.
         const jr = (rand() * 2 - 1) * rotationJitter;
         const js = 1 + (rand() * 2 - 1) * scaleJitter;
+        // Left out: from its own random number, so the jitter of the others doesn't change.
+        // Its place still counts toward the frame.
+        const out = dropout > 0 && copyRandom(seed, 1, r, c) < dropout;
         const fx = (mirror === 'columns' || mirror === 'both') && c % 2 === 1 ? -1 : 1;
         const fy = (mirror === 'rows' || mirror === 'both') && r % 2 === 1 ? -1 : 1;
         const tx = c * cellW + (r % 2 === 1 ? rowShift : 0);
@@ -228,6 +254,14 @@ export const tile: TransformDef = {
         // The first tile stays where the artwork is.
         m = multiply(translate(cx + tx, cy + ty), m);
         m = multiply(gridRot, m);
+        for (const [x, y] of corners) {
+          const q = applyToPoint(m, x, y);
+          frame.minX = Math.min(frame.minX, q.x);
+          frame.minY = Math.min(frame.minY, q.y);
+          frame.maxX = Math.max(frame.maxX, q.x);
+          frame.maxY = Math.max(frame.maxY, q.y);
+        }
+        if (out) continue;
         doc.layers.forEach((l, li) => {
           const out = layers[li]!;
           for (const s of l.strokes) out.strokes.push(transformPolyline(s, m));
@@ -242,6 +276,13 @@ export const tile: TransformDef = {
         `Tile stopped at ${placed} of ${rows * columns} tiles to keep the app responsive.`,
       );
     const result: PlotDocument = { ...doc, layers, warnings };
+    if (dropout > 0)
+      return {
+        ...result,
+        frame,
+        width: frame.maxX - frame.minX,
+        height: frame.maxY - frame.minY,
+      };
     const b = documentBounds(result);
     return { ...result, width: b.maxX - b.minX, height: b.maxY - b.minY };
   },

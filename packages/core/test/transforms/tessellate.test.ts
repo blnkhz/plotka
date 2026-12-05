@@ -140,3 +140,60 @@ describe('tessellate', () => {
     expect(out.warnings.some((w) => /Tessellate stopped/.test(w))).toBe(true);
   });
 });
+
+describe('tessellate: scatter', () => {
+  const base = { pattern: 'p4', columns: 6, rows: 6, cellSize: 20, trim: false };
+  const strokes = (params: PipelineStep['params']) =>
+    applyTransforms(motif(), [step({ ...base, ...params })]).layers[0]!.strokes;
+
+  it('leave out drops whole copies, about that share, the same for the same seed', () => {
+    const all = strokes({}).length;
+    const half = strokes({ dropout: 50 }).length;
+    expect(half % 2).toBe(0); // two strokes per copy: copies go whole
+    expect(half).toBeGreaterThan(all * 0.35);
+    expect(half).toBeLessThan(all * 0.65);
+    expect(strokes({ dropout: 50 })).toEqual(strokes({ dropout: 50 }));
+    expect(strokes({ dropout: 100 })).toHaveLength(0);
+    expect(strokes({ dropout: 50, seed: 7 })).not.toEqual(strokes({ dropout: 50 }));
+  });
+
+  it("size jitter changes each copy's size about its middle", () => {
+    const len = (s: { points: { x: number; y: number }[] }) =>
+      s.points.reduce(
+        (t, p, i) => (i ? t + Math.hypot(p.x - s.points[i - 1]!.x, p.y - s.points[i - 1]!.y) : t),
+        0,
+      );
+    const plain = strokes({}).map(len);
+    const jit = strokes({ scaleJitter: 40 }).map(len);
+    expect(jit).toHaveLength(plain.length);
+    const ratios = jit.map((l, i) => l / plain[i]!);
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(0.6 - 1e-9);
+    expect(Math.max(...ratios)).toBeLessThanOrEqual(1.4 + 1e-9);
+    expect(new Set(ratios.map((r) => r.toFixed(3))).size).toBeGreaterThan(10);
+    // The two strokes of a copy change together.
+    for (let i = 0; i < ratios.length; i += 2) expect(ratios[i]).toBeCloseTo(ratios[i + 1]!);
+  });
+
+  it('rotation jitter turns copies without changing their size', () => {
+    const plain = strokes({});
+    const jit = strokes({ rotationJitter: 45 });
+    expect(jit).not.toEqual(plain);
+    const span = (s: { points: { x: number; y: number }[] }) =>
+      Math.hypot(
+        s.points[0]!.x - s.points[s.points.length - 1]!.x,
+        s.points[0]!.y - s.points[s.points.length - 1]!.y,
+      );
+    jit.forEach((s, i) => expect(span(s)).toBeCloseTo(span(plain[i]!)));
+  });
+
+  it('defaults change nothing', () => {
+    const s = createStep('tessellate');
+    expect(s.params).toMatchObject({ dropout: 0, rotationJitter: 0, scaleJitter: 0, seed: 1 });
+  });
+
+  it('with leave out, frames the trimmed rectangle', () => {
+    const out = applyTransforms(motif(), [step({ ...base, trim: true, dropout: 60 })]);
+    expect(out.frame).toEqual({ minX: 0, minY: 0, maxX: out.width, maxY: out.height });
+    expect(out.width).toBeGreaterThan(100);
+  });
+});
