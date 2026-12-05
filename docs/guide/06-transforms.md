@@ -8,6 +8,10 @@ Transforms work on the whole artwork, before the page setup: **Fit** on the Page
 the result onto the paper, and **Fill** crops it to the margins (to cover the page edge to edge).
 Fills are added after, so hatching lines up across copies.
 
+Text added in the app is left alone, unless its **Repeat with the transforms** is ticked: then
+it gets the same transforms on its own, around itself, at its size on the paper (see
+[Text](08-text.md#filled-letters-and-repeated-text)).
+
 ## Tile
 
 Repeats the artwork on a grid.

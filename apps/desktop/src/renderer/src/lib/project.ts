@@ -518,6 +518,8 @@ function parseTexts(v: unknown): TextItem[] {
       ...(t['matchNib'] === true ? { matchNib: true } : {}),
       ...(isNum(t['outlineWeight']) ? { outlineWeight: num('outlineWeight', 6, 1, 30) } : {}),
       ...(isNum(t['outlineNoise']) ? { outlineNoise: num('outlineNoise', 0, 0, 30) } : {}),
+      ...(t['shapes'] === true ? { shapes: true } : {}),
+      ...(t['useTransforms'] === true ? { useTransforms: true } : {}),
       lineSpacing: num('lineSpacing', 1, 0.1, 10),
       letterSpacing: num('letterSpacing', 0, -100, 100),
       align: ALIGNS.includes(t['align'] as (typeof ALIGNS)[number])

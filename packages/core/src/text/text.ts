@@ -147,7 +147,53 @@ export type TextOptions = {
   outlineWeight?: number;
   /** Outline fonts: how far smooth noise moves the band about, % of the capital height. */
   outlineNoise?: number;
+  /**
+   * Also give the letters as closed shapes (`TextLayout.shapes`), to be filled. Thread
+   * outline's are its outline; other fonts are thickened into a band `outlineWeight` % of the
+   * capital height wide (15 by default), moved about by `outlineNoise`.
+   */
+  shapes?: boolean;
 };
+
+/** The default band width for letters filled as shapes (fonts other than Thread outline). */
+export const DEFAULT_SHAPE_WEIGHT = 15;
+
+/** Whether `p` is inside `ring` (even-odd). */
+function insideRing(p: Vec2, ring: Vec2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i]!;
+    const b = ring[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x)
+      inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Closed rings that don't cross, grouped into parts: each outer ring with the holes directly
+ * inside it (an o: its outside and its counter). Nesting decides, not winding: a ring inside an
+ * even number of others is an outer one.
+ */
+export function ringParts(rings: Vec2[][]): Vec2[][][] {
+  const area = rings.map((r) => Math.abs(ringArea(r)));
+  const parents = rings.map((r, i) =>
+    rings
+      .map((_, j) => j)
+      .filter((j) => j !== i && area[j]! > area[i]! && insideRing(r[0]!, rings[j]!)),
+  );
+  const parts = new Map<number, Vec2[][]>();
+  rings.forEach((r, i) => {
+    if (parents[i]!.length % 2 === 0) parts.set(i, [r, ...(parts.get(i)?.slice(1) ?? [])]);
+  });
+  rings.forEach((r, i) => {
+    if (parents[i]!.length % 2 === 0) return;
+    // A hole belongs to the smallest outer ring around it.
+    const owner = parents[i]!.reduce((m, j) => (area[j]! < area[m]! ? j : m));
+    parts.get(owner)?.push(r);
+  });
+  return [...parts.values()];
+}
 
 /** Signed area of a ring: positive for outer rings, negative for holes (Clipper's winding). */
 function ringArea(ring: Vec2[]): number {
@@ -275,6 +321,8 @@ function codeOf(ch: string): number {
 export type TextLayout = {
   /** The text's strokes in mm; the first line's capitals start at y = 0, x = 0 at the left. */
   lines: Polyline[];
+  /** With `shapes`: the letters as closed parts, each an outer ring and its holes, in mm. */
+  shapes?: Vec2[][][];
   width: number;
   height: number;
 };
@@ -366,12 +414,24 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
     }
   });
   const height = rows.length ? (rows.length - 1) * lineH + o.size : 0;
-  return { lines, width, height };
+  if (!o.shapes) return { lines, width, height };
+  if (outline) return { lines, width, height, shapes: ringParts(lines.map((l) => l.points)) };
+  // A band along the lines: its outline is the letters' shape.
+  const band = Math.min(Math.max(o.outlineWeight ?? DEFAULT_SHAPE_WEIGHT, 1), 30) / 100;
+  const bandMm = band * o.size;
+  const noise = Math.min(Math.max(o.outlineNoise ?? 0, 0), 30) / 100;
+  let along = lines.map((l) => (l.closed ? [...l.points, l.points[0]!] : l.points));
+  if (noise > 0) along = wobble(along, noise * o.size, o.size / 3, o.size / 40);
+  const rings = strokeOutline(along, bandMm, Math.min(0.01, bandMm * 0.02)).filter(
+    // Pinholes the band almost closes are drawn solid.
+    (r) => ringArea(r) > 0 || -ringArea(r) >= bandMm * bandMm,
+  );
+  return { lines, width, height, shapes: ringParts(rings) };
 }
 
 /** The layer for a text item: its strokes on the paper. Layer id: `text-<item id>`. */
 export function textLayer(item: TextItem): Layer {
-  const { lines } = layoutText(item.text, {
+  const { lines, shapes } = layoutText(item.text, {
     font: isTextFont(item.font) ? item.font : 'sans',
     size: item.size,
     lineSpacing: item.lineSpacing,
@@ -379,14 +439,22 @@ export function textLayer(item: TextItem): Layer {
     align: item.align,
     outlineWeight: item.outlineWeight,
     outlineNoise: item.outlineNoise,
+    shapes: item.shapes,
   });
   const first = item.text.split('\n')[0]!.trim();
   const name = first.length > 24 ? `${first.slice(0, 23)}…` : first || 'Text';
   const layer = createLayer(`text-${item.id}`, `“${name}”`, '#000000');
-  layer.strokes = lines.map((l) => ({
-    ...l,
-    points: l.points.map((p) => ({ x: p.x + item.x, y: p.y + item.y })),
-  }));
+  const move = (p: Vec2) => ({ x: p.x + item.x, y: p.y + item.y });
+  if (shapes) {
+    // The letters as filled shapes, one region per part; their outlines are the layer's
+    // "draw outlines", on by default.
+    layer.fills = shapes.map((part) => ({
+      outer: part.map((r) => r.map(move)),
+      fillRule: 'evenodd' as const,
+      color: '#000000',
+    }));
+    layer.settings.drawOutline = true;
+  } else layer.strokes = lines.map((l) => ({ ...l, points: l.points.map(move) }));
   layer.text = item;
   return layer;
 }

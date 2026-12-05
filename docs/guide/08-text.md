@@ -19,8 +19,9 @@ the top left of the margins and the Fill tab shows its settings:
   room between letters (in mm).
 - **Align**: lines lined up on the left, center or right.
 
-Text sits on the paper at its real size: the page's **Fit** and **Scale** and the transforms
-don't change it, and it doesn't change how the artwork fits. To move, resize or turn it, use
+Text sits on the paper at its real size: the page's **Fit** and **Scale** don't change it, and
+it doesn't change how the artwork fits. The transforms leave it alone unless you tick **Repeat
+with the transforms** (see below). To move, resize or turn it, use
 **✥ Arrange** above the preview (or the **Position** numbers in the Fill tab). Like any layer it
 has its own color, speed and plot checkbox; **✕** in the layer list deletes it (Undo brings it
 back). Text is saved with the project.
@@ -54,6 +55,22 @@ of its own:
 
 Both Thread styles have the printable ASCII characters (as the Hershey styles do); others are
 drawn as "?".
+
+## Filled letters and repeated text
+
+- **Fill letters** turns the letters into shapes and fills them like any filled artwork: the
+  fill settings (**Type**, spacing, angle, **Draw outlines of filled shapes** and the rest, see
+  [Fills](04-fills.md)) appear below the text settings, starting from your default fill.
+  Every font works. Thread outline's shapes are its outline; every other font is thickened
+  into letters **Weight** wide (15% of the capital height by default) and can be roughened with
+  **Noise**, as for Thread outline. Counters (the inside of o, b, 8) stay open. The outlines
+  are drawn by default; untick **Draw outlines of filled shapes** for fill only. The text stays
+  editable: change the words, font or size and the fill follows.
+- **Repeat with the transforms** runs the transform list (Tile, Symmetry, Kaleidoscope…) on
+  this text too. Text is measured in mm on the paper and the artwork in its own units, so the
+  text is transformed on its own, around itself: Tile repeats the text block to the right and
+  down from where it sits, Symmetry mirrors it about its own middle. All text blocks with this
+  ticked are transformed together, as one drawing.
 
 ## Gothic hands for a parallel pen
 

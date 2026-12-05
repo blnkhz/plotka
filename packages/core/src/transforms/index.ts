@@ -61,15 +61,38 @@ export function applyTransformsWithGuide(
   doc: PlotDocument,
   steps: readonly PipelineStep[],
 ): { doc: PlotDocument; guide: StepGuide | null } {
-  // Text layers are already on the paper: transforms work on the artwork only.
+  // Text layers are already on the paper (mm), the artwork in its own units until the page
+  // fit: they can't be transformed together. Text that asks for the transforms gets them as a
+  // drawing of its own, around its own bounds; other text is left as it is.
   const texts = doc.layers.filter((l) => l.text);
   if (texts.length) {
-    const r = applyTransformsWithGuide(
-      { ...doc, layers: doc.layers.filter((l) => !l.text) },
-      steps,
-    );
-    return { ...r, doc: { ...r.doc, layers: [...r.doc.layers, ...texts] } };
+    const art = doc.layers.filter((l) => !l.text);
+    const r = runSteps({ ...doc, layers: art }, steps);
+    const moving = texts.filter((l) => l.text!.useTransforms);
+    const t = moving.length
+      ? runSteps({ ...doc, frame: undefined, layers: moving, warnings: [] }, steps)
+      : null;
+    const out = new Map((t?.doc.layers ?? []).map((l) => [l.id, l]));
+    return {
+      doc: {
+        ...r.doc,
+        layers: [...r.doc.layers, ...texts.map((l) => out.get(l.id) ?? l)],
+        warnings: [...r.doc.warnings, ...(t?.doc.warnings ?? [])].filter(
+          (w, i, all) => all.indexOf(w) === i,
+        ),
+      },
+      // The guide is the artwork's; text's only when there's no artwork.
+      guide: art.length ? r.guide : (t?.guide ?? r.guide),
+    };
   }
+  return runSteps(doc, steps);
+}
+
+/** The steps applied to one drawing, all in the same units. */
+function runSteps(
+  doc: PlotDocument,
+  steps: readonly PipelineStep[],
+): { doc: PlotDocument; guide: StepGuide | null } {
   let out = doc;
   let guide: StepGuide | null = null;
   for (const step of steps) {

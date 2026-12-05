@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createLayer,
+  defaultFillSettings,
   createStep,
   defaultPageSetup,
   BLACKLETTER_CAP_NIBS,
@@ -252,6 +253,30 @@ describe('text layers in the pipeline', () => {
     expect(tiled.layers[0]!.strokes.length).toBeGreaterThan(1); // the artwork was tiled
   });
 
+  it('text that asks for the transforms is repeated around itself, in mm', () => {
+    const moving = { ...item, useTransforms: true };
+    const tiled = run(withTexts(art(), [moving]), [createStep('tile')]);
+    const t = tiled.layers.find((l) => l.text)!;
+    const one = textLayer(moving).strokes;
+    expect(t.strokes).toHaveLength(one.length * 16); // 4 × 4 tiles
+    // The first tile is where the text was put; the rest repeat it to the right and below.
+    const b = bounds(t.strokes);
+    const b1 = bounds(one);
+    expect(b.minX).toBeCloseTo(b1.minX);
+    expect(b.minY).toBeCloseTo(b1.minY);
+    expect(b.maxX - b.minX).toBeCloseTo(4 * (b1.maxX - b1.minX));
+    // The artwork is tiled on its own, as before.
+    const plain = run(art(), [createStep('tile')]);
+    expect(tiled.layers[0]!.strokes).toEqual(plain.layers[0]!.strokes);
+  });
+
+  it('with no artwork, text that asks for the transforms still gets them', () => {
+    const doc: PlotDocument = { width: 0, height: 0, layers: [], warnings: [] };
+    const moving = { ...item, useTransforms: true };
+    const t = run(withTexts(doc, [moving]), [createStep('tile')]).layers.find((l) => l.text)!;
+    expect(t.strokes).toHaveLength(textLayer(moving).strokes.length * 16);
+  });
+
   it('withTexts replaces the text layers, keeping the artwork', () => {
     const doc = withTexts(withTexts(art(), [item]), [{ ...item, id: 't2' }]);
     expect(doc.layers.map((l) => l.id)).toEqual(['a', 'text-t2']);
@@ -436,5 +461,86 @@ describe('Thread outline', () => {
       l.filter((p) => Math.abs(p.y) < 1e-6 && p.x > 0.5 && p.x < 5.5),
     );
     expect(feet.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('text as shapes', () => {
+  const item: TextItem = {
+    id: 's',
+    text: 'Hob8',
+    font: 'sans',
+    size: 10,
+    lineSpacing: 1,
+    letterSpacing: 0,
+    align: 'left',
+    x: 20,
+    y: 40,
+    shapes: true,
+  };
+
+  it('gives every letter as a shape, with its counters as holes', () => {
+    const { shapes } = layoutText('Hob8', { font: 'sans', size: 10, shapes: true });
+    expect(shapes).toHaveLength(4);
+    // H none, o one, b one, 8 two (in no particular order).
+    expect(shapes!.map((p) => p.length - 1).sort()).toEqual([0, 1, 1, 2]);
+  });
+
+  it('works for every font', () => {
+    for (const f of TEXT_FONTS) {
+      const { shapes } = layoutText('ao', { font: f.id, size: 10, shapes: true });
+      expect(shapes!.length, f.id).toBeGreaterThan(0);
+      for (const part of shapes!) for (const r of part) expect(r.length, f.id).toBeGreaterThan(2);
+    }
+  });
+
+  it('thickens the letters by the weight', () => {
+    const w = (weight: number) => {
+      const outlineWeight = Number.isNaN(weight) ? undefined : weight;
+      const p = layoutText('l', { font: 'sans', size: 10, shapes: true, outlineWeight })
+        .shapes![0]![0]!;
+      return Math.max(...p.map((q) => q.x)) - Math.min(...p.map((q) => q.x));
+    };
+    expect(w(10)).toBeCloseTo(1, 1); // a 1 mm band along the l's stem
+    expect(w(20)).toBeCloseTo(2, 1);
+    expect(w(NaN)).toBeCloseTo(w(15)); // 15% by default
+  });
+
+  it('Thread outline: the shape is its outline', () => {
+    const t = layoutText('Hob', { font: 'threadOutline', size: 10, shapes: true });
+    expect(t.shapes!.flat()).toHaveLength(t.lines.length);
+  });
+
+  it('a text layer with shapes is fills, drawn with outlines, and no strokes', () => {
+    const l = textLayer(item);
+    expect(l.strokes).toHaveLength(0);
+    expect(l.fills).toHaveLength(4);
+    expect(l.settings.drawOutline).toBe(true);
+    // Placed on the paper like the strokes.
+    const ys = l.fills.flatMap((f) => f.outer.flat().map((p) => p.y));
+    expect(Math.min(...ys)).toBeGreaterThan(38);
+    expect(Math.max(...ys)).toBeLessThan(52);
+  });
+
+  it('fills the letters through the pipeline', () => {
+    const empty: PlotDocument = { width: 0, height: 0, layers: [], warnings: [] };
+    const doc = withTexts(empty, [item]);
+    doc.layers[0]!.settings.fill = { ...defaultFillSettings(), type: 'lines', spacing: 0.4 };
+    const r = processDocument({
+      doc,
+      page: defaultPageSetup(),
+      bed: { width: 430, height: 297 },
+      transforms: [],
+    });
+    const paths = r.toolpath.layers.flatMap((t) => t.paths);
+    // Outlines (4 outers + 4 holes) and many hatch lines.
+    expect(paths.length).toBeGreaterThan(30);
+  });
+
+  it('noise moves the shapes, the same way every time', () => {
+    const a = layoutText('o', { font: 'sans', size: 10, shapes: true, outlineNoise: 10 });
+    const b = layoutText('o', { font: 'sans', size: 10, shapes: true, outlineNoise: 10 });
+    const c = layoutText('o', { font: 'sans', size: 10, shapes: true });
+    expect(a.shapes).toEqual(b.shapes);
+    expect(a.shapes).not.toEqual(c.shapes);
   });
 });
