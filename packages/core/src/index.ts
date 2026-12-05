@@ -34,6 +34,7 @@ export * from './export/export';
 export * from './text/text';
 export { routeStrokes } from './text/route';
 export { threadGlyph, threadOutlineGlyph, THREAD_CAP, THREAD_OUTLINE_WIDTH } from './text/thread';
+export { gothicGlyph, GOTHIC_CAP, GOTHIC_CHARS, GOTHIC_NIB_WIDTH } from './text/thread-gothic';
 export { openLoops } from './text/route';
 export { BLACKLETTER_CAP_NIBS, BLACKLETTER_NIB_ANGLE } from './text/blackletter';
 export * from './raster/dither';

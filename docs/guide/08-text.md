@@ -3,8 +3,9 @@
 Plotters draw text best with single-stroke lettering: each letter is a line the pen draws once,
 instead of an outline that has to be filled. The app has six such styles, from the classic
 Hershey fonts: **Sans**, **Sans bold**, **Serif**, **Serif italic**, **Script** and **Gothic**.
-**Thread (connected)** joins every letter of a line into one stroke, and **Thread outline
-(connected)** draws the same letters as one outlined band (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
+**Thread (connected)** joins every letter of a line into one stroke, **Thread outline
+(connected)** draws the same letters as one outlined band, and **Thread gothic outline
+(connected)** is an outlined blackletter on the same thread (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
 "parallel pen"), are drawn for a flat-nibbed pen (see below).
 
 ## Adding text
@@ -52,16 +53,37 @@ of its own:
 - **Noise**: lets the band wander, like hand-drawn lettering, by up to this share of the
   capital height (0, clean lines, by default). The same text always wobbles the same way.
   Much noise can close a gap in a loop, giving that loop an outline inside it too.
+- **Thread weight**: grows the thread along the baseline into a bar under the whole line, this
+  thick below the thread (a share of the capital height; 0, a plain thread, by default). The
+  letters stand on it and stay where they are; counters that opened onto the baseline are
+  closed by the bar. The line is still one outline.
+
+Every other style has **Noise** too: it moves the pen's lines about the same way, for
+hand-drawn lettering.
 
 Both Thread styles have the printable ASCII characters (as the Hershey styles do); others are
 drawn as "?".
+
+**Thread gothic outline (connected)** is an outlined textura: the letters are drawn as if with
+a broad nib held at 40°, so stems are thick, joins and diagonals thin, and stems end in diamond
+heads and feet. Capitals carry fine-pen ornaments: hairlines inside their counters and beside
+their stems. A thin thread runs along the baseline and joins the letters of a line, and is left
+out under each letter, so counters that open downwards (n, m, h) stay open while closed ones
+(o, a, e) keep their outline inside, as blackletter's do. Ornaments that don't touch the letter
+(and the dots on i and j) are outlines of their own. It has letters, figures and the common
+punctuation (`. , : ; ! ? ' " - ( ) / + = * % &`); others are drawn as "?".
+
+- **Weight**: how wide the nib is, as a share of the capital height (14% by default). Heavier
+  nibs give thicker stems and wider letters.
+- **Noise**: as for Thread outline.
+- **Thread weight**: as for Thread outline.
 
 ## Filled letters and repeated text
 
 - **Fill letters** turns the letters into shapes and fills them like any filled artwork: the
   fill settings (**Type**, spacing, angle, **Draw outlines of filled shapes** and the rest, see
   [Fills](04-fills.md)) appear below the text settings, starting from your default fill.
-  Every font works. Thread outline's shapes are its outline; every other font is thickened
+  Every font works. Thread outline's and Thread gothic's shapes are their outlines; every other font is thickened
   into letters **Weight** wide (15% of the capital height by default) and can be roughened with
   **Noise**, as for Thread outline. Counters (the inside of o, b, 8) stay open. The outlines
   are drawn by default; untick **Draw outlines of filled shapes** for fill only. The text stays

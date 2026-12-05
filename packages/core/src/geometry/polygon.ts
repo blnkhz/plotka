@@ -94,6 +94,30 @@ export function strokeOutline(lines: Vec2[][], width: number, arcTolerance = 0.0
   );
 }
 
+/**
+ * The area a broad nib covers drawn along open lines: a thin rectangle `width` long and
+ * `thickness` thick, its long side `angle` degrees up from the x axis (y down), swept along
+ * each line (Minkowski sum), merged. Lines across the nib come out thick, along it thin: the
+ * contrast of broad-pen lettering.
+ */
+export function nibSweep(lines: Vec2[][], width: number, angle: number, thickness: number): Shape {
+  const open = lines.filter((l) => l.length > 1);
+  if (!(width > 0) || !open.length) return [];
+  const a = (angle * Math.PI) / 180;
+  // Along the nib, and across it (y down: "up" is −y).
+  const u = { x: (Math.cos(a) * width) / 2, y: (-Math.sin(a) * width) / 2 };
+  const v = { x: (Math.sin(a) * thickness) / 2, y: (Math.cos(a) * thickness) / 2 };
+  const nib = toPath([
+    { x: -u.x - v.x, y: -u.y - v.y },
+    { x: u.x - v.x, y: u.y - v.y },
+    { x: u.x + v.x, y: u.y + v.y },
+    { x: -u.x + v.x, y: -u.y + v.y },
+  ]);
+  const parts: Paths64 = [];
+  for (const l of open) parts.push(...Clipper.minkowskiSum(nib, toPath(l), false));
+  return fromPaths(Clipper.union(parts, FillRule.NonZero));
+}
+
 /** Signed area sum (mm²). Positive for outer rings, negative for holes. */
 export function shapeArea(shape: Shape): number {
   let a = 0;
