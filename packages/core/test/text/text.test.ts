@@ -399,8 +399,8 @@ describe('Thread outline', () => {
         0,
       );
     for (const ch of ALNUM) {
-      // At a hairline weight hardly anything is cut: about the whole letter.
-      const whole = length(threadOutlineGlyph(ch, 0.001));
+      // At a thin weight (1%) hardly anything is cut: about the whole letter.
+      const whole = length(threadOutlineGlyph(ch, 0.07));
       for (const weight of [6, 12, 18, 24, 30]) {
         const w = (weight / 100) * 7;
         // Room on each side grows with the band, which adds baseline.

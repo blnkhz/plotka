@@ -396,7 +396,8 @@ export function openLoops(lines: Vec2[][], keep: Vec2[][], width: number): Vec2[
     // Samples along the line: arc length from the far end, and clearance.
     const samples: { at: number; c: number; p: Vec2 }[] = [];
     let len = 0;
-    const step = clear / 8;
+    // Sampled every 1/8 of the clearance, but no finer than 0.02 units.
+    const step = Math.max(clear / 8, 0.02);
     for (let k = 0; k + 1 < pts.length; k++) {
       const a = pts[k]!;
       const b = pts[k + 1]!;
