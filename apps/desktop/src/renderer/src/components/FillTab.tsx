@@ -12,6 +12,8 @@ import {
   type NibFont,
   type TextItem,
   BLACKLETTER_NIB_ANGLE,
+  DEFAULT_OUTLINE_WEIGHT,
+  isConnectedFont,
   isNibFont,
   nibProportions,
   nibTextSize,
@@ -1024,6 +1026,38 @@ function TextSection({ item, color }: { item: TextItem; color: string }) {
           onChange={(letterSpacing) => set({ letterSpacing })}
         />
       </Row>
+      {item.font === 'threadOutline' && (
+        <>
+          <Row label="Weight">
+            <NumberField
+              value={item.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT}
+              min={1}
+              max={30}
+              step={0.5}
+              suffix="%"
+              title="How wide the outlined band is, as a share of the capital height. Heavier letters need bigger text: the gaps in loops grow with the band."
+              onChange={(outlineWeight) => set({ outlineWeight })}
+            />
+            <span className={styles.muted}>
+              {Number(
+                (((item.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT) * item.size) / 100).toFixed(2),
+              )}{' '}
+              mm
+            </span>
+          </Row>
+          <Row label="Noise">
+            <NumberField
+              value={item.outlineNoise ?? 0}
+              min={0}
+              max={30}
+              step={1}
+              suffix="%"
+              title="Let the band wander, like hand-drawn lettering: how far it moves, as a share of the capital height. 0: clean lines."
+              onChange={(outlineNoise) => set({ outlineNoise })}
+            />
+          </Row>
+        </>
+      )}
       <Row label="Align">
         <Segmented
           value={item.align}
@@ -1038,7 +1072,11 @@ function TextSection({ item, color }: { item: TextItem; color: string }) {
       <p className={styles.muted}>
         {blackletter
           ? 'Every stroke is one pass of a flat nib: the thick stems, diamonds and hairlines come from the pen, not from outlines. Move it with ✥ Arrange, but don’t turn it: the nib stays at its angle.'
-          : 'Single-stroke Hershey lettering: each letter is drawn once with the pen. Move, resize or turn it with ✥ Arrange.'}
+          : item.font === 'threadOutline'
+            ? 'Outlined, connected lettering: each line of text is the outline of one band along the baseline and through every letter, with small gaps where a stroke would close a loop. Move, resize or turn it with ✥ Arrange.'
+            : isConnectedFont(item.font)
+              ? 'Connected lettering: the letters stand on one line along the baseline, so each line of text is drawn in one stroke. Move, resize or turn it with ✥ Arrange.'
+              : 'Single-stroke Hershey lettering: each letter is drawn once with the pen. Move, resize or turn it with ✥ Arrange.'}
       </p>
     </Section>
   );

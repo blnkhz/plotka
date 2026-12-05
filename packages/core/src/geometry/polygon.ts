@@ -75,6 +75,25 @@ export function offsetShape(shape: Shape, delta: number, arcTolerance = 0.01): S
   );
 }
 
+/**
+ * The outline of a round-ended pen `width` mm wide drawn along open lines: the area it covers,
+ * as rings (overlaps merged).
+ */
+export function strokeOutline(lines: Vec2[][], width: number, arcTolerance = 0.01): Shape {
+  const open = lines.filter((l) => l.length > 1);
+  if (!(width > 0) || !open.length) return [];
+  return fromPaths(
+    Clipper.inflatePaths(
+      toPaths(open),
+      (width / 2) * SCALE,
+      JoinType.Round,
+      EndType.Round,
+      2,
+      arcTolerance * SCALE,
+    ),
+  );
+}
+
 /** Signed area sum (mm²). Positive for outer rings, negative for holes. */
 export function shapeArea(shape: Shape): number {
   let a = 0;

@@ -29,6 +29,11 @@ describe('removeDuplicateSegments (OPT-3)', () => {
     // b loses its left edge (10,10)->(10,0) and becomes one open run of 3 segments.
     expect(out.slice(1)).toEqual([open([10, 0], [20, 0], [20, 10], [10, 10])]);
   });
+  it('leaves a path that goes back over itself alone, but not a later one', () => {
+    const there = open([0, 0], [0, -5], [0, 0], [4, 0]);
+    const out = removeDuplicateSegments([there, open([0, -5], [0, 0])]);
+    expect(out).toEqual([there]);
+  });
   it('matches within the tolerance, keeps different lines, and dedupes dots', () => {
     const out = removeDuplicateSegments([
       open([0, 0], [10, 0]),

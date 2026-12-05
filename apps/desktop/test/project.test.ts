@@ -386,6 +386,20 @@ describe('project files (PROJ-1)', () => {
     });
   });
 
+  it('keeps a Thread outline weight and noise, clamped', () => {
+    const raw = JSON.parse(serializeProject(sample()));
+    raw.texts = [
+      { id: 'o', text: 'Hi', font: 'threadOutline', size: 12, outlineWeight: 9, outlineNoise: 4 },
+      { id: 'p', text: 'Hi', font: 'threadOutline', size: 12, outlineWeight: 80, outlineNoise: -3 },
+      { id: 'q', text: 'Hi', font: 'threadOutline', size: 12 },
+    ];
+    const [o, p, q] = parseProject(JSON.stringify(raw)).texts;
+    expect(o).toMatchObject({ font: 'threadOutline', outlineWeight: 9, outlineNoise: 4 });
+    expect(p).toMatchObject({ outlineWeight: 30, outlineNoise: 0 });
+    expect(q!.outlineWeight).toBeUndefined();
+    expect(q!.outlineNoise).toBeUndefined();
+  });
+
   it('reads the old Zigzag fill as Lines with the pen kept down', () => {
     const f = parseFill({ type: 'zigzag', spacing: 0.8, angle: 30, inset: 0, connect: false });
     expect(f).toMatchObject({ type: 'lines', connect: true, spacing: 0.8, angle: 30 });

@@ -10,6 +10,8 @@ import {
   nibTextSize,
   TEXT_FONTS,
   processDocument,
+  threadGlyph,
+  threadOutlineGlyph,
   textLayer,
   withTexts,
   type PlotDocument,
@@ -78,9 +80,11 @@ describe('single-stroke text (LATER-6)', () => {
 });
 
 describe('blackletter for a parallel pen', () => {
-  it('is offered after the Hershey styles', () => {
+  it('is offered after the Hershey styles and Thread', () => {
     expect(TEXT_FONTS.map((f) => f.id)).toEqual([
       ...HERSHEY_FONTS.map((f) => f.id),
+      'thread',
+      'threadOutline',
       'blackletter',
       'blackletterOrnate',
       'penGothic',
@@ -251,5 +255,186 @@ describe('text layers in the pipeline', () => {
   it('withTexts replaces the text layers, keeping the artwork', () => {
     const doc = withTexts(withTexts(art(), [item]), [{ ...item, id: 't2' }]);
     expect(doc.layers.map((l) => l.id)).toEqual(['a', 'text-t2']);
+  });
+});
+
+describe('Thread, a connected font', () => {
+  const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  const ALL = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)).join('');
+
+  it('is offered as a text style, with every printable character', () => {
+    expect(TEXT_FONTS.find((f) => f.id === 'thread')?.name).toBe('Thread (connected)');
+    expect(threadGlyph('?')).toBeDefined();
+    for (const ch of ALL) expect(threadGlyph(ch), ch).toBeDefined();
+    expect(threadGlyph('§')).toBeUndefined();
+  });
+
+  it('each glyph is drawn from (0, 0) to (advance, 0); letters and figures in one stroke', () => {
+    for (const ch of ALL) {
+      const g = threadGlyph(ch)!;
+      const main = g.strokes[0]!;
+      expect(main[0], ch).toEqual({ x: 0, y: 0 });
+      expect(main[main.length - 1]!.x, ch).toBeCloseTo(g.advance, 9);
+      expect(main[main.length - 1]!.y, ch).toBeCloseTo(0, 9);
+      if (ALNUM.includes(ch)) expect(g.strokes, ch).toHaveLength(1);
+    }
+  });
+
+  it('capitals are the given size; a line of letters is one stroke', () => {
+    const t = layoutText('HELLO WORLD', { font: 'thread', size: 7 });
+    expect(t.lines).toHaveLength(1);
+    const b = bounds(t.lines);
+    expect(b.minY).toBeCloseTo(0);
+    expect(b.maxY).toBeCloseTo(7);
+    const row = t.lines[0]!.points;
+    expect(row[0]).toEqual({ x: 0, y: 7 });
+    expect(row[row.length - 1]!.x).toBeCloseTo(t.width);
+    // Ascenders reach a little above the capitals.
+    expect(bounds(layoutText('Hello', { font: 'thread', size: 7 }).lines).minY).toBeCloseTo(-0.5);
+  });
+
+  it('one stroke per line, with letter spacing bridged along the baseline', () => {
+    const t = layoutText('ab\ncd', { font: 'thread', size: 7, letterSpacing: 2 });
+    expect(t.lines).toHaveLength(2);
+    const plain = layoutText('ab', { font: 'thread', size: 7 });
+    expect(layoutText('ab', { font: 'thread', size: 7, letterSpacing: 2 }).width).toBeCloseTo(
+      plain.width + 2,
+    );
+  });
+
+  it('floating marks are their own strokes', () => {
+    // The colon's top dot and the quotes don't touch the baseline.
+    expect(threadGlyph(':')!.strokes).toHaveLength(2);
+    expect(threadGlyph('"')!.strokes).toHaveLength(3);
+    expect(layoutText('a:b', { font: 'thread', size: 7 }).lines).toHaveLength(2);
+  });
+});
+
+describe('Thread outline', () => {
+  const ALNUM = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+  it('is offered after Thread', () => {
+    const ids = TEXT_FONTS.map((f) => f.id);
+    expect(ids.indexOf('threadOutline')).toBe(ids.indexOf('thread') + 1);
+    expect(TEXT_FONTS.find((f) => f.id === 'threadOutline')?.name).toBe(
+      'Thread outline (connected)',
+    );
+  });
+
+  it('a line of letters and figures is one closed outline, each letter too', () => {
+    const all = layoutText(ALNUM, { font: 'threadOutline', size: 7 });
+    expect(all.lines).toHaveLength(1);
+    expect(all.lines[0]!.closed).toBe(true);
+    for (const ch of ALNUM)
+      expect(layoutText(ch, { font: 'threadOutline', size: 7 }).lines, ch).toHaveLength(1);
+    expect(layoutText('ab\ncd', { font: 'threadOutline', size: 7 }).lines).toHaveLength(2);
+  });
+
+  it('the band is about 6% of the capital height wide, around the strokes', () => {
+    const size = 14;
+    const t = layoutText('I', { font: 'threadOutline', size });
+    const b = bounds(t.lines);
+    const w = (0.42 / 7) * size;
+    // The I's stem (7 tall) on its stretch of baseline, grown by half the band all round.
+    expect(b.minY).toBeCloseTo(-w / 2, 1);
+    expect(b.maxY).toBeCloseTo(size + w / 2, 1);
+    // The ends of the baseline are round, half a band past the line's ends.
+    expect(b.minX).toBeCloseTo(-w / 2, 1);
+    expect(b.maxX).toBeCloseTo(t.width + w / 2, 1);
+  });
+
+  it('loops are opened, but never the baseline', () => {
+    // o: the bowl is cut back from where it meets the baseline; the baseline stays whole.
+    const g = threadOutlineGlyph('o')!;
+    const onBase = g.strokes.filter((l) => l.every((p) => Math.abs(p.y) < 1e-9));
+    const covered = onBase.reduce((s, l) => s + Math.abs(l[l.length - 1]!.x - l[0]!.x), 0);
+    expect(covered).toBeCloseTo(g.advance);
+    // The bowl's lines don't close: their ends stay apart.
+    const bowl = g.strokes.filter((l) => !onBase.includes(l));
+    const ends = bowl.flatMap((l) => [l[0]!, l[l.length - 1]!]);
+    const shared = (p: { x: number; y: number }) =>
+      ends.filter((q) => Math.hypot(p.x - q.x, p.y - q.y) < 1e-6).length;
+    expect(ends.some((p) => shared(p) === 1 && Math.abs(p.y) > 0.5)).toBe(true);
+  });
+
+  it('weight sets the band width, as a share of the capital height', () => {
+    const size = 20;
+    const thin = bounds(layoutText('I', { font: 'threadOutline', size, outlineWeight: 3 }).lines);
+    const bold = bounds(layoutText('I', { font: 'threadOutline', size, outlineWeight: 15 }).lines);
+    // Half the band sticks out above the I's stem: 0.3 mm thin, 1.5 mm bold.
+    expect(thin.minY).toBeCloseTo(-0.3, 1);
+    expect(bold.minY).toBeCloseTo(-1.5, 1);
+    // The default is 6%.
+    expect(layoutText('Hi', { font: 'threadOutline', size, outlineWeight: 6 }).lines).toEqual(
+      layoutText('Hi', { font: 'threadOutline', size }).lines,
+    );
+    // Heavier bands still give one outline per line: the gaps grow with the band.
+    expect(
+      layoutText('hello plotter', { font: 'threadOutline', size, outlineWeight: 15 }).lines,
+    ).toHaveLength(1);
+  });
+
+  it('noise moves the band about, the same way every time', () => {
+    const plain = layoutText('hello', { font: 'threadOutline', size: 10 });
+    expect(layoutText('hello', { font: 'threadOutline', size: 10, outlineNoise: 0 }).lines).toEqual(
+      plain.lines,
+    );
+    const a = layoutText('hello', { font: 'threadOutline', size: 10, outlineNoise: 8 });
+    expect(a.lines).not.toEqual(plain.lines);
+    expect(layoutText('hello', { font: 'threadOutline', size: 10, outlineNoise: 8 }).lines).toEqual(
+      a.lines,
+    );
+    // It stays near the letters: within about the noise amount (0.8 mm) of the clean bounds.
+    const p = bounds(plain.lines);
+    const q = bounds(a.lines);
+    for (const k of ['minX', 'maxX', 'minY', 'maxY'] as const)
+      expect(Math.abs(q[k] - p[k])).toBeLessThan(0.8);
+  });
+
+  it("heavy weights don't lose parts of letters, only short gaps", () => {
+    const length = (g: ReturnType<typeof threadOutlineGlyph>) =>
+      g!.strokes.reduce(
+        (sum, l) =>
+          sum +
+          l.reduce((t, p, i) => (i ? t + Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) : t), 0),
+        0,
+      );
+    for (const ch of ALNUM) {
+      // At a thin weight (1%) hardly anything is cut: about the whole letter.
+      const whole = length(threadOutlineGlyph(ch, 0.07));
+      for (const weight of [6, 12, 18, 24, 30]) {
+        const w = (weight / 100) * 7;
+        // Room on each side grows with the band, which adds baseline.
+        const grow = 2 * Math.max(0, w * 0.55 + 0.4 - 0.6);
+        // At most three loops a letter, each opened by at most two gaps (1.5 bands each).
+        const lost = whole + grow - length(threadOutlineGlyph(ch, w));
+        expect(lost, `${ch} at ${weight}%`).toBeLessThanOrEqual(3 * 2 * 1.5 * w + 1e-6);
+      }
+    }
+  });
+
+  it('up to 18% every letter and figure is still one outline', () => {
+    for (const weight of [3, 12, 18])
+      for (const ch of ALNUM)
+        expect(
+          layoutText(ch, { font: 'threadOutline', size: 7, outlineWeight: weight }).lines,
+          `${ch} at ${weight}%`,
+        ).toHaveLength(1);
+  });
+
+  it('"Text" at 18% keeps its e and x whole', () => {
+    // The reported case: the e's bowl and the x's legs went missing.
+    const t = layoutText('Text', { font: 'threadOutline', size: 20, outlineWeight: 18 });
+    const b = bounds(t.lines);
+    const plain = bounds(layoutText('Text', { font: 'thread', size: 20 }).lines);
+    expect(b.maxY).toBeGreaterThan(plain.maxY); // the band reaches below the baseline
+    // The e's bowl reaches the x-height on the left of the e: something drawn there.
+    const e = threadOutlineGlyph('e', 1.26)!;
+    expect(e.strokes.some((l) => l.some((p) => p.y < -4.5))).toBe(true);
+    // Both legs of the x reach the baseline.
+    const x = threadOutlineGlyph('x', 1.26)!;
+    const feet = x.strokes.flatMap((l) =>
+      l.filter((p) => Math.abs(p.y) < 1e-6 && p.x > 0.5 && p.x < 5.5),
+    );
+    expect(feet.length).toBeGreaterThanOrEqual(2);
   });
 });

@@ -5,6 +5,9 @@ import { ornateGlyph } from './blackletter-ornate';
 import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-gothic';
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
+import { strokeOutline } from '../geometry/polygon';
+import { perlin } from '../fills/wavy';
+import { THREAD_CAP, THREAD_OUTLINE_WIDTH, threadGlyph, threadOutlineGlyph } from './thread';
 
 /**
  * LATER-6: single-stroke text in the Hershey fonts, and gothic hands drawn for a parallel pen.
@@ -63,19 +66,58 @@ const NIB_FONTS = {
   }
 >;
 export type NibFont = keyof typeof NIB_FONTS;
+
+/**
+ * Connected fonts: every glyph's first stroke runs along the baseline from (0, 0) to
+ * (advance, 0), so a line of text is drawn as one stroke. Units: capitals `capHeight` tall.
+ * With `outline`, a line of text is instead the outline of a band that wide along the glyphs'
+ * lines (their loops opened, so it's one shape).
+ */
+const CONNECTED_FONTS: Record<
+  'thread' | 'threadOutline',
+  {
+    name: string;
+    glyph: (ch: string) => StrokeGlyph | undefined;
+    capHeight: number;
+    lineHeight: number;
+    /** Outline fonts: the glyph lines for a band `width` units wide, and the usual width. */
+    outline?: { glyph: (ch: string, width: number) => StrokeGlyph | undefined; width: number };
+  }
+> = {
+  thread: {
+    name: 'Thread (connected)',
+    glyph: threadGlyph,
+    capHeight: THREAD_CAP,
+    lineHeight: 12.5,
+  },
+  threadOutline: {
+    name: 'Thread outline (connected)',
+    glyph: threadOutlineGlyph,
+    capHeight: THREAD_CAP,
+    lineHeight: 12.5,
+    outline: { glyph: threadOutlineGlyph, width: THREAD_OUTLINE_WIDTH },
+  },
+};
+export type ConnectedFont = keyof typeof CONNECTED_FONTS;
+export const isConnectedFont = (f: string): f is ConnectedFont => Object.hasOwn(CONNECTED_FONTS, f);
 export const isNibFont = (f: string): f is NibFont => Object.hasOwn(NIB_FONTS, f);
 
-/** Every text style: the Hershey fonts, then the ones for a parallel pen. */
-export type TextFont = HersheyFont | NibFont;
+/** Every text style: the Hershey fonts, the connected ones, then the ones for a parallel pen. */
+export type TextFont = HersheyFont | ConnectedFont | NibFont;
 export const TEXT_FONTS: { id: TextFont; name: string; nib?: true }[] = [
   ...HERSHEY_FONTS,
+  ...(Object.keys(CONNECTED_FONTS) as ConnectedFont[]).map((id) => ({
+    id,
+    name: CONNECTED_FONTS[id].name,
+  })),
   ...(Object.keys(NIB_FONTS) as NibFont[]).map((id) => ({
     id,
     name: NIB_FONTS[id].name,
     nib: true as const,
   })),
 ];
-export const isTextFont = (f: string): f is TextFont => f in HERSHEY_DATA || isNibFont(f);
+export const isTextFont = (f: string): f is TextFont =>
+  f in HERSHEY_DATA || isNibFont(f) || isConnectedFont(f);
 
 /** A nib font's capital height and x-height, in nib widths (7 and 5 for the blackletters). */
 export const nibProportions = (font: NibFont) => ({
@@ -101,7 +143,49 @@ export type TextOptions = {
   /** Extra space between letters, mm. */
   letterSpacing?: number;
   align?: TextAlign;
+  /** Outline fonts: the band's width, % of the capital height (6 by default). */
+  outlineWeight?: number;
+  /** Outline fonts: how far smooth noise moves the band about, % of the capital height. */
+  outlineNoise?: number;
 };
+
+/** Signed area of a ring: positive for outer rings, negative for holes (Clipper's winding). */
+function ringArea(ring: Vec2[]): number {
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!;
+    const q = ring[(i + 1) % ring.length]!;
+    a += p.x * q.y - q.x * p.y;
+  }
+  return a / 2;
+}
+
+/** The default outline weight, % of the capital height. */
+export const DEFAULT_OUTLINE_WEIGHT = 6;
+
+/**
+ * Moves lines about by smooth noise: every point by the same field, so lines that meet still
+ * meet. `amount` mm at most (about), features about `scale` mm across. Lines are resampled
+ * `step` mm apart first so straight lines bend too.
+ */
+function wobble(lines: Vec2[][], amount: number, scale: number, step: number): Vec2[][] {
+  const n = perlin(7);
+  const move = (p: Vec2): Vec2 => ({
+    x: p.x + amount * n(p.x / scale, p.y / scale),
+    y: p.y + amount * n(p.x / scale + 31.7, p.y / scale + 17.3),
+  });
+  return lines.map((l) => {
+    const out: Vec2[] = [move(l[0]!)];
+    for (let i = 1; i < l.length; i++) {
+      const a = l[i - 1]!;
+      const b = l[i]!;
+      const k = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / step));
+      for (let j = 1; j <= k; j++)
+        out.push(move({ x: a.x + ((b.x - a.x) * j) / k, y: a.y + ((b.y - a.y) * j) / k }));
+    }
+    return out;
+  });
+}
 
 /** A font's units: where capitals start above the baseline, their height and line height. */
 type Metrics = { capTop: number; capHeight: number; lineHeight: number };
@@ -109,18 +193,28 @@ type Metrics = { capTop: number; capHeight: number; lineHeight: number };
 const HERSHEY_METRICS: Metrics = { capTop: -12, capHeight: 21, lineHeight: 32 };
 /** Nib fonts, in nib widths: capitals from −capNibs to the baseline at 0. */
 const metricsOf = (font: TextFont): Metrics =>
-  isNibFont(font)
+  isConnectedFont(font)
     ? {
-        capTop: -NIB_FONTS[font].capNibs,
-        capHeight: NIB_FONTS[font].capNibs,
-        lineHeight: NIB_FONTS[font].lineHeight,
+        capTop: -CONNECTED_FONTS[font].capHeight,
+        capHeight: CONNECTED_FONTS[font].capHeight,
+        lineHeight: CONNECTED_FONTS[font].lineHeight,
       }
-    : HERSHEY_METRICS;
+    : isNibFont(font)
+      ? {
+          capTop: -NIB_FONTS[font].capNibs,
+          capHeight: NIB_FONTS[font].capNibs,
+          lineHeight: NIB_FONTS[font].lineHeight,
+        }
+      : HERSHEY_METRICS;
 
 type Glyph = { advance: number; strokes: Vec2[][] };
 const cache = new Map<string, Glyph>();
 
 function glyph(font: TextFont, code: number): Glyph {
+  if (isConnectedFont(font)) {
+    const g = CONNECTED_FONTS[font].glyph;
+    return g(String.fromCharCode(code)) ?? g('?')!;
+  }
   if (isNibFont(font)) {
     const g = NIB_FONTS[font].glyph;
     return g(String.fromCharCode(code)) ?? g('?')!;
@@ -195,8 +289,17 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
   const gap = o.letterSpacing ?? 0;
   const lineH = m.lineHeight * s * (o.lineSpacing ?? 1);
   const rows = text.replace(/\r\n?/g, '\n').split('\n');
+  const outline = isConnectedFont(o.font) ? CONNECTED_FONTS[o.font].outline : undefined;
+  // Outline fonts: the band's width in units, from the weight (% of the capital height).
+  const bandW =
+    (Math.min(Math.max(o.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT, 1), 30) / 100) * m.capHeight;
+  const glyphFor = (c: number) =>
+    outline
+      ? (outline.glyph(String.fromCharCode(c), bandW) ?? outline.glyph('?', bandW)!)
+      : glyph(o.font, c);
   const measured = rows.map((row) => {
-    const chars = [...row].map((ch) => glyph(o.font, codeOf(ch)));
+    const codes = [...row].map(codeOf);
+    const chars = codes.map(glyphFor);
     const width =
       chars.reduce((w, g) => w + g.advance * s, 0) + Math.max(0, chars.length - 1) * gap;
     return { chars, width };
@@ -207,6 +310,52 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
     let x = o.align === 'center' ? (width - w) / 2 : o.align === 'right' ? width - w : 0;
     // Capitals' top at the row's top (Hershey y −12 → 0).
     const top = r * lineH - m.capTop * s;
+    if (outline) {
+      // The outline of a band along every glyph's lines and the baseline under the row.
+      const start = x;
+      let band: Vec2[][] = [];
+      for (const g of chars) {
+        for (const st of g.strokes)
+          band.push(st.map((p) => ({ x: x + p.x * s, y: top + p.y * s })));
+        x += g.advance * s + gap;
+      }
+      if (chars.length)
+        band.push([
+          { x: start, y: top },
+          { x: x - gap, y: top },
+        ]);
+      const noise = Math.min(Math.max(o.outlineNoise ?? 0, 0), 30) / 100;
+      const cap = m.capHeight * s;
+      if (noise > 0) band = wobble(band, noise * cap, cap / 3, cap / 40);
+      const width = bandW * s;
+      for (const ring of strokeOutline(band, width, Math.min(0.01, width * 0.02))) {
+        // A pinhole left inside a small loop (the ring on an i at a heavy weight): too small to
+        // draw, so the band is solid there.
+        if (ringArea(ring) < 0 && -ringArea(ring) < width * width) continue;
+        lines.push({ points: ring, closed: true });
+      }
+      return;
+    }
+    if (isConnectedFont(o.font)) {
+      // One stroke along the row: each glyph's first stroke picks up where the last one ended.
+      const row: Vec2[] = [];
+      for (const g of chars) {
+        const [main, ...marks] = g.strokes;
+        for (const p of main ?? []) {
+          const q = { x: x + p.x * s, y: top + p.y * s };
+          const last = row[row.length - 1];
+          if (!last || Math.hypot(last.x - q.x, last.y - q.y) > 1e-9) row.push(q);
+        }
+        for (const st of marks)
+          lines.push({
+            points: st.map((p) => ({ x: x + p.x * s, y: top + p.y * s })),
+            closed: false,
+          });
+        x += g.advance * s + gap;
+      }
+      if (row.length > 1) lines.push({ points: row, closed: false });
+      return;
+    }
     for (const g of chars) {
       for (const st of g.strokes)
         lines.push({
@@ -228,6 +377,8 @@ export function textLayer(item: TextItem): Layer {
     lineSpacing: item.lineSpacing,
     letterSpacing: item.letterSpacing,
     align: item.align,
+    outlineWeight: item.outlineWeight,
+    outlineNoise: item.outlineNoise,
   });
   const first = item.text.split('\n')[0]!.trim();
   const name = first.length > 24 ? `${first.slice(0, 23)}…` : first || 'Text';

@@ -3,7 +3,8 @@
 Plotters draw text best with single-stroke lettering: each letter is a line the pen draws once,
 instead of an outline that has to be filled. The app has six such styles, from the classic
 Hershey fonts: **Sans**, **Sans bold**, **Serif**, **Serif italic**, **Script** and **Gothic**.
-Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
+**Thread (connected)** joins every letter of a line into one stroke, and **Thread outline
+(connected)** draws the same letters as one outlined band (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
 "parallel pen"), are drawn for a flat-nibbed pen (see below).
 
 ## Adding text
@@ -12,7 +13,7 @@ Click **+ Add text** under the layers (it works with no file open too). A text l
 the top left of the margins and the Fill tab shows its settings:
 
 - **Text**: type it here; new lines start new lines.
-- **Style**: one of the ten fonts.
+- **Style**: one of the twelve fonts.
 - **Size**: the height of capital letters, in mm.
 - **Line spacing** and **Letter spacing**: room between lines (in % of the normal) and extra
   room between letters (in mm).
@@ -23,6 +24,36 @@ don't change it, and it doesn't change how the artwork fits. To move, resize or 
 **✥ Arrange** above the preview (or the **Position** numbers in the Fill tab). Like any layer it
 has its own color, speed and plot checkbox; **✕** in the layer list deletes it (Undo brings it
 back). Text is saved with the project.
+
+## Thread: connected lettering
+
+**Thread (connected)** is a plain monoline sans whose letters all stand on one line running
+along the baseline, so each line of text is drawn as a single stroke without lifting the pen.
+The pen goes back over a stem or a crossbar where it has to, to get to the next part of the
+letter. Letters and figures are always joined to the line. Marks that float, like quotes,
+dashes, the top dot of a colon and the bar of a question mark, are drawn as short strokes of
+their own. The dots on i and j sit on their stems, so they stay joined. **Letter spacing**
+lengthens the line between letters.
+
+**Thread outline (connected)** draws the same letters as the outline of a band (about 6% of
+the capital height wide) running along the baseline and through every letter, so each line of
+text is one closed outline. Where a stroke would close a loop, as in o, a or the arch of n, it
+stops short and leaves a small gap, as hand-drawn outline lettering does; otherwise the outline
+would need a second line inside each loop. The baseline is never broken. It has two settings
+of its own:
+
+- **Weight**: how wide the band is, as a share of the capital height (6% by default, 1% to
+  30%). The width in mm shows next to it. Thin bands at small sizes run together: with a
+  0.3 mm pen, keep the band above about 0.6 mm. Letters get more room as the band grows, so
+  neighbours don't run into each other. The gaps in loops grow with the band; a loop too
+  small to open at a heavy weight stays closed (an outline inside it) rather than losing part
+  of the letter, and a counter that the band almost fills is drawn solid.
+- **Noise**: lets the band wander, like hand-drawn lettering, by up to this share of the
+  capital height (0, clean lines, by default). The same text always wobbles the same way.
+  Much noise can close a gap in a loop, giving that loop an outline inside it too.
+
+Both Thread styles have the printable ASCII characters (as the Hershey styles do); others are
+drawn as "?".
 
 ## Gothic hands for a parallel pen
 
