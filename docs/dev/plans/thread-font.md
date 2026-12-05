@@ -41,7 +41,17 @@ outline style too: "Thread outline (connected)".
   band's rings as closed lines. Letters and figures give one ring per line of text (tested).
 
 - **Weight** (`TextItem.outlineWeight`, % of the capital height, default 6, 1–30): the band
-  width; loops are opened for that width (gaps two band widths), cached per character and width.
+  width; loops are opened for that width, cached per character and width. The space on each
+  side of a letter grows with the band (0.55 bands + 0.4 units, at least 0.6).
+- **Opening loops at any weight** (fixed after heavy weights lost the e's bowl and the x's
+  legs: a line that never got clear was dropped). Each loop's line is opened the cheaper of two
+  ways, counting only length that shows (more than 3/4 band from other lines): cut back from
+  its joining end until 1.5 bands clear, or a gap 1.5 bands long where it's clearest, with both
+  new ends clear of the rest and of the line beyond the gap (not across a sharp corner). If
+  neither works, it's tried again at 1.15 bands (a stem beside a bowl); if that fails too the
+  line is kept whole and the loop stays closed. Holes smaller than the band's width squared
+  are left out (drawn solid). Up to 18% every letter and figure is one outline; nothing is ever
+  dropped (tested: at 6–30% a letter loses at most two gaps a loop).
 - **Noise** (`outlineNoise`, % of the capital height, default 0, 0–30): before the band is
   grown, the row's lines are resampled every 1/40 of the capital height and moved by a 2D
   Perlin field (fixed seed, features a third of the capital height across), the same field for

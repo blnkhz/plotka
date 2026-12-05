@@ -149,6 +149,17 @@ export type TextOptions = {
   outlineNoise?: number;
 };
 
+/** Signed area of a ring: positive for outer rings, negative for holes (Clipper's winding). */
+function ringArea(ring: Vec2[]): number {
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) {
+    const p = ring[i]!;
+    const q = ring[(i + 1) % ring.length]!;
+    a += p.x * q.y - q.x * p.y;
+  }
+  return a / 2;
+}
+
 /** The default outline weight, % of the capital height. */
 export const DEFAULT_OUTLINE_WEIGHT = 6;
 
@@ -278,32 +289,36 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
   const gap = o.letterSpacing ?? 0;
   const lineH = m.lineHeight * s * (o.lineSpacing ?? 1);
   const rows = text.replace(/\r\n?/g, '\n').split('\n');
+  const outline = isConnectedFont(o.font) ? CONNECTED_FONTS[o.font].outline : undefined;
+  // Outline fonts: the band's width in units, from the weight (% of the capital height).
+  const bandW =
+    (Math.min(Math.max(o.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT, 1), 30) / 100) * m.capHeight;
+  const glyphFor = (c: number) =>
+    outline
+      ? (outline.glyph(String.fromCharCode(c), bandW) ?? outline.glyph('?', bandW)!)
+      : glyph(o.font, c);
   const measured = rows.map((row) => {
     const codes = [...row].map(codeOf);
-    const chars = codes.map((c) => glyph(o.font, c));
+    const chars = codes.map(glyphFor);
     const width =
       chars.reduce((w, g) => w + g.advance * s, 0) + Math.max(0, chars.length - 1) * gap;
-    return { chars, codes, width };
+    return { chars, width };
   });
   const width = Math.max(0, ...measured.map((m) => m.width));
   const lines: Polyline[] = [];
-  measured.forEach(({ chars, codes, width: w }, r) => {
+  measured.forEach(({ chars, width: w }, r) => {
     let x = o.align === 'center' ? (width - w) / 2 : o.align === 'right' ? width - w : 0;
     // Capitals' top at the row's top (Hershey y −12 → 0).
     const top = r * lineH - m.capTop * s;
-    const outline = isConnectedFont(o.font) ? CONNECTED_FONTS[o.font].outline : undefined;
     if (outline) {
       // The outline of a band along every glyph's lines and the baseline under the row.
-      const weight = Math.min(Math.max(o.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT, 1), 30) / 100;
-      const bandW = weight * m.capHeight;
       const start = x;
       let band: Vec2[][] = [];
-      codes.forEach((c, i) => {
-        const g = outline.glyph(String.fromCharCode(c), bandW) ?? outline.glyph('?', bandW)!;
+      for (const g of chars) {
         for (const st of g.strokes)
           band.push(st.map((p) => ({ x: x + p.x * s, y: top + p.y * s })));
-        x += chars[i]!.advance * s + gap;
-      });
+        x += g.advance * s + gap;
+      }
       if (chars.length)
         band.push([
           { x: start, y: top },
@@ -313,8 +328,12 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
       const cap = m.capHeight * s;
       if (noise > 0) band = wobble(band, noise * cap, cap / 3, cap / 40);
       const width = bandW * s;
-      for (const ring of strokeOutline(band, width, Math.min(0.01, width * 0.02)))
+      for (const ring of strokeOutline(band, width, Math.min(0.01, width * 0.02))) {
+        // A pinhole left inside a small loop (the ring on an i at a heavy weight): too small to
+        // draw, so the band is solid there.
+        if (ringArea(ring) < 0 && -ringArea(ring) < width * width) continue;
         lines.push({ points: ring, closed: true });
+      }
       return;
     }
     if (isConnectedFont(o.font)) {

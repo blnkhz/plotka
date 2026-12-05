@@ -44,7 +44,10 @@ of its own:
 
 - **Weight**: how wide the band is, as a share of the capital height (6% by default, 1% to
   30%). The width in mm shows next to it. Thin bands at small sizes run together: with a
-  0.3 mm pen, keep the band above about 0.6 mm. The gaps in loops grow with the band.
+  0.3 mm pen, keep the band above about 0.6 mm. Letters get more room as the band grows, so
+  neighbours don't run into each other. The gaps in loops grow with the band; a loop too
+  small to open at a heavy weight stays closed (an outline inside it) rather than losing part
+  of the letter, and a counter that the band almost fills is drawn solid.
 - **Noise**: lets the band wander, like hand-drawn lettering, by up to this share of the
   capital height (0, clean lines, by default). The same text always wobbles the same way.
   Much noise can close a gap in a loop, giving that loop an outline inside it too.

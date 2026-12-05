@@ -301,6 +301,33 @@ export function routeStrokes(lines: Vec2[][], start: Vec2, end: Vec2): Vec2[][] 
   return out;
 }
 
+/** The parts of a line between the given arc lengths from its start (empty parts dropped). */
+function slices(pts: Vec2[], ranges: [number, number][]): Vec2[][] {
+  const out: Vec2[][] = [];
+  for (const [s0, s1] of ranges) {
+    if (s1 - s0 < EPS) continue;
+    const piece: Vec2[] = [];
+    let at = 0;
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k]!;
+      const b = pts[k + 1]!;
+      const d = dist(a, b);
+      const lerp = (t: number) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      if (at + d >= s0 && at <= s1 && d > 0) {
+        if (!piece.length) piece.push(lerp(Math.max(0, (s0 - at) / d)));
+        if (at + d <= s1) piece.push(b);
+        else {
+          piece.push(lerp((s1 - at) / d));
+          break;
+        }
+      }
+      at += d;
+    }
+    if (piece.length > 1) out.push(piece);
+  }
+  return out;
+}
+
 /** The distance from p to segment a–b. */
 function segDist(p: Vec2, a: Vec2, b: Vec2): number {
   const dx = b.x - a.x;
@@ -311,12 +338,16 @@ function segDist(p: Vec2, a: Vec2, b: Vec2): number {
 }
 
 /**
- * The drawing with every loop opened, so a thick stroke along it has one outline per connected
- * part (no holes). Lines in `keep` (the baseline) are never opened. For each loop, the longest
- * line that closes it is cut back from one end until its new end is at least `clear` from every
- * other line, leaving a gap; a line that never gets that far is left out.
+ * The drawing with every loop opened, so a band `width` wide along it has one outline per
+ * connected part (no holes). Lines in `keep` (the baseline) are never opened. For each loop, the longest
+ * line that closes it is opened: cut back from the end where it joins until its new end is 1.5
+ * bands from every other line, or given a gap 1.5 bands long where it's clearest, whichever
+ * takes less of what shows away. A loop too small for either stays closed (its line kept
+ * whole).
  */
-export function openLoops(lines: Vec2[][], keep: Vec2[][], clear: number): Vec2[][] {
+export function openLoops(lines: Vec2[][], keep: Vec2[][], width: number): Vec2[][] {
+  // Gaps 1.5 bands long: the bands' round ends stay half a band apart.
+  const clear = width * 1.5;
   const all = [...keep, ...lines].filter((l) => l.length > 1);
   const { nodePts, edges } = buildGraph(all);
   // Which edges lie along a kept line: their middles are on it.
@@ -346,32 +377,97 @@ export function openLoops(lines: Vec2[][], keep: Vec2[][], clear: number): Vec2[
   const out: Vec2[][] = edges.filter((_, i) => inTree[i]).map((e) => e.points);
   edges.forEach((e, i) => {
     if (inTree[i]) return;
-    // Cut back from the end at the busier node (where the loop closes onto other lines).
+    // The line runs from its far end to the tip: the end at the busier node, where the loop
+    // closes onto other lines.
     const deg = (n: number) => edges.filter((f) => f.a === n || f.b === n).length;
-    const pts = deg(e.a) > deg(e.b) ? [...e.points].reverse() : e.points;
-    const tip = nodePts[deg(e.a) > deg(e.b) ? e.a : e.b]!;
+    const flip = deg(e.a) > deg(e.b);
+    const pts = flip ? [...e.points].reverse() : e.points;
+    const tip = nodePts[flip ? e.a : e.b]!;
+    const far = nodePts[flip ? e.b : e.a]!;
     const others = edges.filter((_, j) => j !== i);
-    const farEnough = (p: Vec2) =>
-      dist(p, tip) >= clear &&
-      others.every((f) =>
-        f.points.every(
-          (a, k) => k + 1 >= f.points.length || segDist(p, a, f.points[k + 1]!) >= clear,
-        ),
-      );
-    // Walk back from the tip along the line, in small steps.
-    for (let k = pts.length - 1; k > 0; k--) {
-      const a = pts[k - 1]!;
-      const b = pts[k]!;
-      const n = Math.max(1, Math.ceil(dist(a, b) / (clear / 8)));
-      for (let s = 1; s <= n; s++) {
-        const p = { x: b.x + ((a.x - b.x) * s) / n, y: b.y + ((a.y - b.y) * s) / n };
-        if (farEnough(p)) {
-          const piece = [...pts.slice(0, k), p];
-          if (piece.length > 1 && dist(piece[0]!, p) > EPS) out.push(piece);
-          return;
-        }
+    /** How far p is from everything but the line itself (and from its own two ends). */
+    const clearance = (p: Vec2) => {
+      let d = Math.min(dist(p, tip), dist(p, far));
+      for (const f of others)
+        for (let k = 0; k + 1 < f.points.length; k++)
+          d = Math.min(d, segDist(p, f.points[k]!, f.points[k + 1]!));
+      return d;
+    };
+    // Samples along the line: arc length from the far end, and clearance.
+    const samples: { at: number; c: number; p: Vec2 }[] = [];
+    let len = 0;
+    const step = clear / 8;
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const a = pts[k]!;
+      const b = pts[k + 1]!;
+      const d = dist(a, b);
+      const n = Math.max(1, Math.ceil(d / step));
+      for (let j = k === 0 ? 0 : 1; j <= n; j++) {
+        const p = { x: a.x + ((b.x - a.x) * j) / n, y: a.y + ((b.y - a.y) * j) / n };
+        samples.push({ at: len + (d * j) / n, c: clearance(p), p });
       }
+      len += d;
     }
+    // What a cut takes away that shows: the length of line whose band isn't mostly under
+    // another line's band anyway (more than 3/4 of a band from it).
+    const shows = (q: { c: number }) => q.c > width * 0.75;
+    // Two ways to open it; take the one that takes less of the letter away:
+    // - cut back from the tip to the first point that's clear (the line stops short of where it
+    //   would have joined),
+    // - or leave a gap `clear` long where the line is clearest, if the line is long enough
+    //   (2.5 gaps) and the two new ends are clear there.
+    // Either may take at most a gap's worth that shows. If neither works (a band too heavy for
+    // the loop) the line stays whole and the loop shut: its outline gets a line inside, but
+    // nothing of the letter is lost.
+    /** Opens the line with ends `need` clear of the rest; false if it can't. */
+    const open = (need: number): boolean => {
+      const firstClear = [...samples].reverse().find((q) => q.c >= need);
+      let cutCost = Infinity;
+      if (firstClear) {
+        cutCost = 0;
+        for (const q of samples) if (q.at > firstClear.at && shows(q)) cutCost += step;
+      }
+      // The gap: centred where the line is clearest, among spots where its two new ends are
+      // clear of the rest and of each other (not across a sharp corner).
+      const near = (at: number) =>
+        samples.reduce((m, q) => (Math.abs(q.at - at) < Math.abs(m.at - at) ? q : m));
+      let from = 0;
+      let gapOpens = false;
+      if (len >= 2.5 * need)
+        for (const q of [...samples].sort((x, y) => y.c - x.c || y.at - x.at)) {
+          if (q.c < need) break;
+          const f = Math.min(Math.max(q.at - need / 2, 0), len - need);
+          const a = near(f);
+          const b = near(f + need);
+          // Each new end clear of what's left of the line on the other side of the gap.
+          const apart = (p: Vec2, keep: (at: number) => boolean) =>
+            samples.every((t) => !keep(t.at) || dist(p, t.p) >= need * 0.95);
+          if (
+            a.c >= need &&
+            b.c >= need &&
+            apart(a.p, (at) => at >= f + need) &&
+            apart(b.p, (at) => at <= f)
+          ) {
+            from = f;
+            gapOpens = true;
+            break;
+          }
+        }
+      if (cutCost <= clear && (cutCost <= clear * 0.75 || !gapOpens))
+        out.push(...slices(pts, [[0, firstClear!.at]]));
+      else if (gapOpens)
+        out.push(
+          ...slices(pts, [
+            [0, from],
+            [from + need, len],
+          ]),
+        );
+      else return false;
+      return true;
+    };
+    // Ends 1.5 bands from the rest, or in a tight spot (a stem beside a bowl) 1.15: the bands'
+    // round ends then just part.
+    if (!open(clear) && !open(width * 1.15)) out.push(pts);
   });
   return out;
 }

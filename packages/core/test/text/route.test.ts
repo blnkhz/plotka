@@ -77,7 +77,7 @@ describe('openLoops and strokeOutline', () => {
   it('cuts a loop standing on the baseline once, leaving a clear gap', () => {
     // A box standing on the baseline: stems at 2 and 8, a bar across at −4.
     const lines = [L([2, 0], [2, -4], [8, -4], [8, 0])];
-    const opened = openLoops(lines, [base], 1);
+    const opened = openLoops(lines, [base], 0.5);
     const ring = strokeOutline(opened, 0.5);
     expect(ring).toHaveLength(1); // one outline, no hole
     expect(strokeOutline([base, ...lines], 0.5)).toHaveLength(2); // closed: outside and hole

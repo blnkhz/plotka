@@ -389,4 +389,52 @@ describe('Thread outline', () => {
     for (const k of ['minX', 'maxX', 'minY', 'maxY'] as const)
       expect(Math.abs(q[k] - p[k])).toBeLessThan(0.8);
   });
+
+  it("heavy weights don't lose parts of letters, only short gaps", () => {
+    const length = (g: ReturnType<typeof threadOutlineGlyph>) =>
+      g!.strokes.reduce(
+        (sum, l) =>
+          sum +
+          l.reduce((t, p, i) => (i ? t + Math.hypot(p.x - l[i - 1]!.x, p.y - l[i - 1]!.y) : t), 0),
+        0,
+      );
+    for (const ch of ALNUM) {
+      // At a hairline weight hardly anything is cut: about the whole letter.
+      const whole = length(threadOutlineGlyph(ch, 0.001));
+      for (const weight of [6, 12, 18, 24, 30]) {
+        const w = (weight / 100) * 7;
+        // Room on each side grows with the band, which adds baseline.
+        const grow = 2 * Math.max(0, w * 0.55 + 0.4 - 0.6);
+        // At most three loops a letter, each opened by at most two gaps (1.5 bands each).
+        const lost = whole + grow - length(threadOutlineGlyph(ch, w));
+        expect(lost, `${ch} at ${weight}%`).toBeLessThanOrEqual(3 * 2 * 1.5 * w + 1e-6);
+      }
+    }
+  });
+
+  it('up to 18% every letter and figure is still one outline', () => {
+    for (const weight of [3, 12, 18])
+      for (const ch of ALNUM)
+        expect(
+          layoutText(ch, { font: 'threadOutline', size: 7, outlineWeight: weight }).lines,
+          `${ch} at ${weight}%`,
+        ).toHaveLength(1);
+  });
+
+  it('"Text" at 18% keeps its e and x whole', () => {
+    // The reported case: the e's bowl and the x's legs went missing.
+    const t = layoutText('Text', { font: 'threadOutline', size: 20, outlineWeight: 18 });
+    const b = bounds(t.lines);
+    const plain = bounds(layoutText('Text', { font: 'thread', size: 20 }).lines);
+    expect(b.maxY).toBeGreaterThan(plain.maxY); // the band reaches below the baseline
+    // The e's bowl reaches the x-height on the left of the e: something drawn there.
+    const e = threadOutlineGlyph('e', 1.26)!;
+    expect(e.strokes.some((l) => l.some((p) => p.y < -4.5))).toBe(true);
+    // Both legs of the x reach the baseline.
+    const x = threadOutlineGlyph('x', 1.26)!;
+    const feet = x.strokes.flatMap((l) =>
+      l.filter((p) => Math.abs(p.y) < 1e-6 && p.x > 0.5 && p.x < 5.5),
+    );
+    expect(feet.length).toBeGreaterThanOrEqual(2);
+  });
 });
