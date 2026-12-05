@@ -21,6 +21,7 @@ import type {
 import type { Vec2 } from '../geometry/vec2';
 import { hatchRegion } from './hatch';
 import { hexagonFill, triangleFill } from './grids';
+import { MOTIF_DEFAULTS, motifFill } from './motifs';
 import { flowFill, stippleFill } from './organic';
 import { concentricFill, dotFill, insetArea, rippleFill, spiralFill } from './patterns';
 import { wavyFill } from './wavy';
@@ -39,6 +40,7 @@ export const SUPPORTED_FILL_TYPES = [
   'ripples',
   'dots',
   'stipple',
+  'motifs',
 ] as const;
 
 /** Waves and noise settings when a fill doesn't have them yet. */
@@ -138,6 +140,23 @@ export function fillRegion(region: FillRegion, f: FillSettings, center?: Vec2): 
         noiseScale: f.noiseScale ?? WAVY_DEFAULTS.noiseScale,
         strokeLength: f.strokeLength ?? 0,
         seed: f.seed ?? WAVY_DEFAULTS.seed,
+      });
+    case 'motifs':
+      return motifFill(region, {
+        spacing,
+        inset: f.inset,
+        motif: f.motif ?? MOTIF_DEFAULTS.motif,
+        facing: f.motifFacing ?? MOTIF_DEFAULTS.motifFacing,
+        sweep: f.motifSweep ?? MOTIF_DEFAULTS.motifSweep,
+        step: f.motifStep ?? MOTIF_DEFAULTS.motifStep,
+        sizeLevels: f.sizeLevels ?? MOTIF_DEFAULTS.sizeLevels,
+        sizeMin: f.sizeMin ?? MOTIF_DEFAULTS.sizeMin,
+        rowShift: f.rowShift ?? MOTIF_DEFAULTS.rowShift,
+        accents: f.accents ?? MOTIF_DEFAULTS.accents,
+        accentKind: f.accentKind ?? MOTIF_DEFAULTS.accentKind,
+        raggedEdges: f.raggedEdges ?? MOTIF_DEFAULTS.raggedEdges,
+        seed: f.seed ?? MOTIF_DEFAULTS.seed,
+        cutMotifs: !!f.cutMotifs,
       });
     case 'dots':
       return dashes(dotFill(region, { ...base, jitter: f.jitter }), region, f);

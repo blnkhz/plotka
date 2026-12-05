@@ -41,6 +41,19 @@ export function SpeedSection({ layer }: { layer: Layer }) {
           Fast drawing can make thin pens skip. Try a small test first.
         </p>
       )}
+      <Row label="">
+        <label
+          className={styles.check}
+          title="Draw each line from the end it starts at in the file or fill, even when starting from the other end would save travel. For a parallel or brush pen, so every stroke starts the same way."
+        >
+          <input
+            type="checkbox"
+            checked={!!layer.settings.keepDirection}
+            onChange={(e) => setLayer(layer.id, { settings: { keepDirection: e.target.checked } })}
+          />
+          Keep each line's direction
+        </label>
+      </Row>
     </Section>
   );
 }

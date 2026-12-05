@@ -21,6 +21,7 @@ export * from './fills/patterns';
 export * from './fills/wavy';
 export * from './fills/grids';
 export * from './fills/organic';
+export * from './fills/motifs';
 export * from './pipeline/passes';
 export * from './transforms';
 export * from './doodle/doodle';

@@ -12,6 +12,19 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
 - **3D slicer**: done (see `docs/dev/plans/3d-slicer.md`).
 - **Image dithering**: done (see `docs/dev/plans/image-dithering.md`).
 
+## Requested
+
+- **Text as shapes** (asked 2026-12-04): fill a text block's letters with any fill type, and let
+  transforms (Tile, Tessellate…) work on text, which the page fit and transforms skip today.
+  - Letter shapes: Thread outline's closed outlines (with holes) become fill regions;
+    single-stroke fonts (Hershey, Thread, nib fonts) are thickened into a band first, with a
+    Weight setting like Thread outline's.
+  - Live, not one-way: a "Fill letters" switch on the text item, so the words, font, size and
+    weight stay editable and the fill follows. The text layer carries its own fill, outline,
+    speed and transform settings.
+  - Later, a one-way "Convert to shapes" button that turns a text block into an ordinary
+    artwork layer.
+
 ## Remaining spec stories (P2 and later)
 
 - PROJ-3 pen library (name, color, tip width, preferred speed, pen heights)

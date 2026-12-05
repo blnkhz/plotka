@@ -22,9 +22,14 @@ export function travelDistance(paths: Polyline[], from: Vec2): number {
 
 /**
  * OPT-1: greedy nearest-neighbor ordering. From the current pen position, go to the nearest
- * unused path end; open paths may be drawn in reverse. Uses a grid index so it's fast on big files.
+ * unused path end; open paths may be drawn in reverse unless `keepDirection`. Uses a grid index so
+ * it's fast on big files.
  */
-export function orderGreedy(paths: Polyline[], from: Vec2 = { x: 0, y: 0 }): Polyline[] {
+export function orderGreedy(
+  paths: Polyline[],
+  from: Vec2 = { x: 0, y: 0 },
+  keepDirection = false,
+): Polyline[] {
   const valid = paths.filter((p) => p.points.length > 0);
   if (valid.length === 0) return valid;
   // Candidate ids: 2*i = enter path i at its start, 2*i+1 = enter at its end (open paths only).
@@ -37,7 +42,7 @@ export function orderGreedy(paths: Polyline[], from: Vec2 = { x: 0, y: 0 }): Pol
   }
   const grid = new PointGrid(pts);
   valid.forEach((p, i) => {
-    if (p.closed) grid.remove(2 * i + 1);
+    if (p.closed || keepDirection) grid.remove(2 * i + 1);
   });
   const out: Polyline[] = [];
   let pos = from;
@@ -58,6 +63,8 @@ export function orderGreedy(paths: Polyline[], from: Vec2 = { x: 0, y: 0 }): Pol
 export type TwoOptOptions = {
   /** How far ahead in the sequence to look for a swap partner. */
   window?: number;
+  /** Open paths keep their direction: only runs of closed paths are reversed. */
+  keepDirection?: boolean;
   /**
    * Cap on candidate moves evaluated. This is a fixed amount of work rather than wall-clock
    * time, so the same input always gives the same order (the preview must match the plot).
@@ -72,7 +79,7 @@ export type TwoOptOptions = {
 export function improveTwoOpt(
   paths: Polyline[],
   from: Vec2 = { x: 0, y: 0 },
-  { window = 50, maxEvaluations = 1_000_000 }: TwoOptOptions = {},
+  { window = 50, maxEvaluations = 1_000_000, keepDirection = false }: TwoOptOptions = {},
 ): Polyline[] {
   const seq = [...paths];
   const n = seq.length;
@@ -87,6 +94,8 @@ export function improveTwoOpt(
       const a = before(i);
       const limit = Math.min(n - 1, i + window);
       for (let j = i + 1; j <= limit; j++) {
+        // Reversing the run would turn its open paths round.
+        if (keepDirection && (!seq[i]!.closed || !seq[j]!.closed)) break;
         evaluations++;
         // Reverse seq[i..j]. Old links: a -> start(i), end(j) -> start(j+1).
         // New links: a -> end(j) (j reversed starts at its end), start(i) -> start(j+1).
@@ -128,6 +137,8 @@ export type OptimizeSettings = {
   simplify: boolean;
   /** OPT-5: start closed shapes at the vertex nearest the pen. */
   closedStart: boolean;
+  /** Never reverse an open path (set per layer, from its `keepDirection`). */
+  keepDirection?: boolean;
 };
 
 export const defaultOptimizeSettings = (): OptimizeSettings => ({
@@ -145,10 +156,11 @@ export function optimizePaths(paths: Polyline[], from: Vec2, s: OptimizeSettings
   let out = paths;
   if (s.dedupe) out = removeDuplicateSegments(out);
   if (s.simplify) out = simplifyPaths(out);
-  if (s.merge) out = mergeTouching(out, s.mergeTolerance);
+  const keep = !!s.keepDirection;
+  if (s.merge) out = mergeTouching(out, s.mergeTolerance, keep);
   if (s.order) {
-    out = orderGreedy(out, from);
-    if (s.twoOpt) out = improveTwoOpt(out, from);
+    out = orderGreedy(out, from, keep);
+    if (s.twoOpt) out = improveTwoOpt(out, from, { keepDirection: keep });
   }
   if (s.closedStart) out = startClosedNearest(out, from);
   return out;

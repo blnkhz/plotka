@@ -267,3 +267,95 @@ test('more fills: triangles, hexagons, wave shapes, flow, ripples, stipple', asy
   if (shots) await page.screenshot({ path: join(shots, 'fill-ripples.png') });
   await app.close();
 });
+
+test('motif rows: arcs in rows, whole or cut, previewed with the nib', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await dropFile(page, 'fill-only.svg');
+  const paths = async () =>
+    Number((await page.getByText(/\d+ paths · draw/).textContent())!.match(/(\d+) paths/)![1]);
+  const settle = () => expect(page.getByText('Updating…')).toHaveCount(0);
+  const field = (name: string) => page.getByRole('spinbutton', { name, exact: true });
+  await page.getByRole('tab', { name: 'Fill' }).click();
+
+  await page.getByLabel('Fill type').selectOption('motifs');
+  // Starts at a motif size you can see, not the 0.6 mm of line hatching.
+  await expect(field('Motif size')).toHaveValue('8');
+  await expect(field('Smallest')).toBeVisible();
+  await expect.poll(paths).toBeGreaterThan(2);
+  await settle();
+  const whole = await paths();
+
+  // Cutting motifs at the outline fills the edges too.
+  await page.getByLabel('Cut motifs at the outline').check();
+  await expect.poll(paths).toBeGreaterThan(whole);
+  await page.getByLabel('Cut motifs at the outline').uncheck();
+  await expect.poll(paths).toBe(whole);
+
+  // Shapes: an S-curve stands upright or lies down instead of opening a way; a circle has
+  // neither, and only arcs and chevrons have a sweep.
+  const motif = page.getByLabel('Motif shape');
+  await motif.selectOption('sCurve');
+  await expect(page.getByLabel('Motif lies')).toBeVisible();
+  await expect(page.getByLabel('Motif opens')).toHaveCount(0);
+  await expect(field('Arc')).toHaveCount(0);
+  await motif.selectOption('chevron');
+  await expect(field('Spread')).toBeVisible();
+  await motif.selectOption('circle');
+  await expect(page.getByLabel('Motif opens')).toHaveCount(0);
+  await expect(page.getByLabel('Motif lies')).toHaveCount(0);
+  await motif.selectOption('arc');
+  await expect(field('Arc')).toBeVisible();
+  await expect.poll(paths).toBe(whole);
+
+  // Accents: gaps leave motifs out; with no accents there's nothing to choose.
+  await field('Accents').fill('50');
+  await field('Accents').press('Enter');
+  await settle();
+  await page.getByLabel('Accent kind').selectOption('gap');
+  await expect.poll(paths).toBeLessThan(whole);
+  await settle();
+  const gapped = await paths();
+  await field('Accents').fill('0');
+  await field('Accents').press('Enter');
+  await expect(page.getByLabel('Accent kind')).toHaveCount(0);
+  await expect.poll(paths).toBeGreaterThan(gapped);
+
+  // Ragged ends pull rows in from the outline: fewer motifs, back to all of them at 0.
+  await settle();
+  const noAccents = await paths();
+  await field('Ragged ends').fill('80');
+  await field('Ragged ends').press('Enter');
+  await expect.poll(paths).toBeLessThan(noAccents);
+  await settle();
+  if (shots) await page.screenshot({ path: join(shots, 'fill-motifs-ragged.png') });
+  await field('Ragged ends').fill('0');
+  await field('Ragged ends').press('Enter');
+  await expect.poll(paths).toBe(noAccents);
+
+  // One size: no Smallest field.
+  await field('Sizes').fill('1');
+  await field('Sizes').press('Enter');
+  await expect(field('Smallest')).toHaveCount(0);
+
+  // The nib button turns on the parallel pen preview at the angle that makes crescents.
+  const nibButton = page.getByRole('button', { name: 'Preview with the nib at 0°' });
+  await nibButton.click();
+  await expect(page.getByLabel('Parallel pen')).toBeChecked();
+  await expect(nibButton).toHaveCount(0);
+  await page.getByLabel('Motif opens').selectOption('up');
+  await expect(page.getByRole('button', { name: 'Preview with the nib at 90°' })).toBeVisible();
+
+  // The direction hint turns on the layer's "Keep each line's direction", then goes away.
+  const keep = page.getByLabel("Keep each line's direction");
+  await expect(keep).not.toBeChecked();
+  await page.getByRole('button', { name: 'Start every motif at the same end' }).click();
+  await expect(keep).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Start every motif at the same end' })).toHaveCount(
+    0,
+  );
+  await settle();
+  if (shots) await page.screenshot({ path: join(shots, 'fill-motifs.png') });
+  await app.close();
+});

@@ -42,8 +42,45 @@ layers** copies them (and the layer's speeds) to the others.
   (0 keeps them dots), pointing along **Dash angle**. Dashes give a sketchy, hatched texture.
   Each dash is still a pen lift, so they take a little longer to plot than dots.
 
-Hexagons, triangles and stipple look best sparser than line hatching, so switching to them
-raises the spacing to a starting value (4, 3 and 1 mm) if it's smaller.
+- **Motif rows**: rows of one repeated motif, stacked from the top of the shape down. Drawn with
+  a parallel pen, arcs become crescents, for op-art rows of nested crescents.
+  - **Motif**: an **Arc**, an **S-curve** (two half circles bulging opposite ways), a
+    **Chevron** or a **Circle**.
+  - **Motif size**: the size (diameter) of the biggest motif. Each row is as tall as its motif.
+  - **Opens**: which way an arc's or chevron's open side faces. An S-curve stands **Upright** or
+    lies **On its side** instead.
+  - **Arc** (arcs): how much of a circle each one is: 180° is a half circle, 360° a full circle.
+    **Spread** (chevrons): how far round a circle the arms reach. 180° makes a right angle;
+    more closes the chevron up, less flattens it.
+  - **Step**: how far apart neighbouring motifs are, as a share of their size. Under 100% they
+    nest inside each other.
+  - **Sizes**: how many motif sizes the rows choose from, down to **Smallest** (a share of the
+    motif size). Neighbouring rows tend to share a size, so sizes come in bands. 1 makes every
+    row the same.
+  - **Row shift**: moves each row sideways at random, so the motifs don't line up in columns.
+  - **Accents**: the chance that a motif is drawn as an accent instead, and **Accent** what
+    that is: a **Full circle**, a **Dot** (a circle 40% the size, which a wide nib fills in solid),
+    a **Big motif** (twice the size, spilling over the rows around it), a **Gap** (left out),
+    or **A mix** of all four. A big motif is only drawn where all of it fits in the shape,
+    unless motifs are cut at the outline.
+  - **Ragged ends** pulls each row's ends in by an amount that varies smoothly from row to
+    row, so even a plain rectangle gets a stepped silhouette. At 100% an end can move in by
+    almost half the row. 0% (the default) runs every row to the outline. With **Cut motifs at
+    the outline**, rows whose end isn't pulled in still run right to the edge.
+  - **Seed** picks the sizes, shifts, accents and ragged ends. The same seed always gives the same rows.
+  - Only motifs that fit whole are drawn, so each row ends on a whole arc and the outline comes
+    out stepped. Tick **Cut motifs at the outline** to fill right up to the edge instead.
+
+  Each arc is made to be drawn from its upper tip down, but the path optimizer may start some
+  from the other end to save travel. To draw them all the same way (so a parallel pen's ink
+  pools at the same end), click **Start every motif at the same end**, which ticks the layer's
+  **Keep each line's direction** under **Speed**. To see the crescents, preview with the parallel
+  pen: hold the nib at 0° for arcs opening left or right, 90° for up or down. The Fill tab has
+  a button that sets this. Crescents read best with a motif size about 4 to 6 times the nib
+  width (15 to 20 mm for a 3.8 mm nib).
+
+Hexagons, triangles, stipple and motif rows look best sparser than line hatching, so switching
+to them raises the spacing to a starting value (4, 3, 1 and 8 mm) if it's smaller.
 
 ## Settings
 

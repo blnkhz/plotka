@@ -203,9 +203,36 @@ export function parseFill(v: unknown): FillSettings | null | undefined {
     'strokeLength',
     'dashLength',
     'dashAngle',
+    'motifSweep',
+    'motifStep',
+    'sizeLevels',
+    'sizeMin',
+    'rowShift',
+    'accents',
+    'raggedEdges',
   ] as const)
     if (isNum(v[k])) f[k] = v[k];
   if (typeof v['allowCross'] === 'boolean') f.allowCross = v['allowCross'];
+  if (typeof v['cutMotifs'] === 'boolean') f.cutMotifs = v['cutMotifs'];
+  if (
+    v['motifFacing'] === 'left' ||
+    v['motifFacing'] === 'right' ||
+    v['motifFacing'] === 'up' ||
+    v['motifFacing'] === 'down'
+  )
+    f.motifFacing = v['motifFacing'];
+  const motif = v['motif'];
+  if (motif === 'arc' || motif === 'sCurve' || motif === 'chevron' || motif === 'circle')
+    f.motif = motif;
+  const accentKind = v['accentKind'];
+  if (
+    accentKind === 'circle' ||
+    accentKind === 'dot' ||
+    accentKind === 'big' ||
+    accentKind === 'gap' ||
+    accentKind === 'mix'
+  )
+    f.accentKind = accentKind;
   if (v['waveShape'] === 'sine' || v['waveShape'] === 'triangle' || v['waveShape'] === 'square')
     f.waveShape = v['waveShape'];
   return f;
@@ -226,7 +253,7 @@ function parseLayerSettings(v: unknown): Partial<LayerSettings> | undefined {
   const out: Partial<LayerSettings> = {};
   for (const k of ['speedPenDown', 'speedPenUp', 'penPosUp', 'penPosDown'] as const)
     if (isNum(v[k])) out[k] = Math.min(100, Math.max(0, v[k]));
-  for (const k of ['drawOutline', 'hideCovered'] as const)
+  for (const k of ['drawOutline', 'hideCovered', 'keepDirection'] as const)
     if (typeof v[k] === 'boolean') out[k] = v[k];
   if ('fill' in v) {
     const f = parseFill(v['fill']);

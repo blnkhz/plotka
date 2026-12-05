@@ -1,7 +1,11 @@
 import {
   CENTERED_FILLS,
   maxWavyAmplitude,
+  MOTIF_DEFAULTS,
   WAVY_DEFAULTS,
+  type AccentKind,
+  type MotifFacing,
+  type MotifShape,
   type FillSettings,
   type FillType,
   type LayerPlacement,
@@ -37,6 +41,7 @@ const TYPES: { value: FillType; label: string }[] = [
   { value: 'ripples', label: 'Ripples' },
   { value: 'dots', label: 'Dots' },
   { value: 'stipple', label: 'Stipple' },
+  { value: 'motifs', label: 'Motif rows' },
 ];
 
 /** Which controls apply to each fill type. */
@@ -69,6 +74,7 @@ const SPACING_LABEL: Partial<Record<FillType, string>> = {
   stipple: 'Dot spacing',
   hexagons: 'Cell size',
   flow: 'Line spacing',
+  motifs: 'Motif size',
 };
 /**
  * Fill types that look best a bit sparser than line hatching: switching to them raises the
@@ -78,6 +84,7 @@ const MIN_START_SPACING: Partial<Record<FillType, number>> = {
   hexagons: 4,
   triangles: 3,
   stipple: 1,
+  motifs: 8,
 };
 
 export function FillTab() {
@@ -222,6 +229,16 @@ export function FillTab() {
                   <WavyFields fill={fill} type={type} setFill={setFill} />
                 )}
                 {type === 'flow' && <FlowFields fill={fill} setFill={setFill} />}
+                {type === 'motifs' && (
+                  <MotifFields
+                    fill={fill}
+                    setFill={setFill}
+                    keepDirection={!!layer.settings.keepDirection}
+                    setKeepDirection={() =>
+                      setLayer(layer.id, { settings: { keepDirection: true } })
+                    }
+                  />
+                )}
                 {(type === 'dots' || type === 'stipple') && (
                   <Row label="Dash length">
                     <NumberField
@@ -412,6 +429,7 @@ export function FillTab() {
                         speedPenDown: layer.settings.speedPenDown,
                         speedPenUp: layer.settings.speedPenUp,
                         hideCovered: layer.settings.hideCovered,
+                        keepDirection: layer.settings.keepDirection,
                       },
                     });
               }}
@@ -430,7 +448,7 @@ const TYPE_LABEL = new Map<FillType, string>(TYPES.map((t) => [t.value, t.label]
 /** "Crosshatch, 0.4 mm, 45°" */
 function describeFill(f: FillSettings): string {
   const parts = [TYPE_LABEL.get(f.type) ?? f.type, `${Number(f.spacing.toFixed(2))} mm`];
-  if (f.type !== 'concentric') parts.push(`${Number(f.angle.toFixed(1))}°`);
+  if (f.type !== 'concentric' && f.type !== 'motifs') parts.push(`${Number(f.angle.toFixed(1))}°`);
   return parts.join(', ');
 }
 
@@ -654,6 +672,207 @@ function SeedField({
         onChange={(seed) => setFill({ seed: Math.round(seed) })}
       />
     </Row>
+  );
+}
+
+/** The nib angle that turns arcs opening this way into crescents (thick middle, thin tips). */
+const crescentNibAngle = (facing: MotifFacing) =>
+  facing === 'left' || facing === 'right' ? 0 : 90;
+
+/** Motif rows: the arc, its step, row sizes and shifts, accents and the seed. */
+function MotifFields({
+  fill,
+  setFill,
+  keepDirection,
+  setKeepDirection,
+}: {
+  fill: FillSettings;
+  setFill: (patch: Partial<FillSettings>) => void;
+  /** The layer's "Keep each line's direction". */
+  keepDirection: boolean;
+  setKeepDirection: () => void;
+}) {
+  const nib = useStore((s) => s.view.nib);
+  const setView = useStore((s) => s.setView);
+  const v = { ...MOTIF_DEFAULTS, ...fill };
+  const shape = v.motif;
+  const nibAngle = shape === 'circle' ? 0 : crescentNibAngle(v.motifFacing);
+  // 0° and 180° (or 90° and 270°) are the same nib, turned round.
+  const nibMatches = (((nib.angle - nibAngle) % 180) + 180) % 180 === 0;
+  return (
+    <>
+      <Row label="Motif">
+        <select
+          aria-label="Motif shape"
+          value={shape}
+          onChange={(e) => setFill({ motif: e.target.value as MotifShape })}
+        >
+          <option value="arc">Arc</option>
+          <option value="sCurve">S-curve</option>
+          <option value="chevron">Chevron</option>
+          <option value="circle">Circle</option>
+        </select>
+      </Row>
+      {shape === 'sCurve' ? (
+        // An S turned half round is the same S: only upright or lying differ.
+        <Row label="Lies">
+          <select
+            aria-label="Motif lies"
+            value={v.motifFacing === 'up' || v.motifFacing === 'down' ? 'up' : 'right'}
+            onChange={(e) => setFill({ motifFacing: e.target.value as MotifFacing })}
+          >
+            <option value="right">Upright</option>
+            <option value="up">On its side</option>
+          </select>
+        </Row>
+      ) : (
+        shape !== 'circle' && (
+          <Row label="Opens">
+            <select
+              aria-label="Motif opens"
+              value={v.motifFacing}
+              onChange={(e) => setFill({ motifFacing: e.target.value as MotifFacing })}
+            >
+              <option value="right">Right</option>
+              <option value="left">Left</option>
+              <option value="up">Up</option>
+              <option value="down">Down</option>
+            </select>
+          </Row>
+        )
+      )}
+      {(shape === 'arc' || shape === 'chevron') && (
+        <Row label={shape === 'arc' ? 'Arc' : 'Spread'}>
+          <NumberField
+            value={v.motifSweep}
+            min={10}
+            max={360}
+            step={10}
+            suffix="°"
+            title={
+              shape === 'arc'
+                ? 'How much of a circle each motif is: 180° a half circle, 360° a full one'
+                : 'How far round a circle the arms reach: 180° makes a right angle, more closes it up'
+            }
+            onChange={(motifSweep) => setFill({ motifSweep })}
+          />
+        </Row>
+      )}
+      <Row label="Step">
+        <NumberField
+          value={v.motifStep}
+          min={5}
+          max={300}
+          step={5}
+          suffix="%"
+          title="Distance from one motif to the next, as a share of its size. Under 100% they nest inside each other."
+          onChange={(motifStep) => setFill({ motifStep })}
+        />
+      </Row>
+      <Row label="Sizes">
+        <NumberField
+          value={v.sizeLevels}
+          min={1}
+          max={8}
+          step={1}
+          digits={0}
+          title="How many motif sizes the rows choose from. Neighbouring rows tend to share a size. 1: every row the same."
+          onChange={(n) => setFill({ sizeLevels: Math.round(n) })}
+        />
+      </Row>
+      {v.sizeLevels > 1 && (
+        <Row label="Smallest">
+          <NumberField
+            value={v.sizeMin}
+            min={5}
+            max={100}
+            step={5}
+            suffix="%"
+            title="The smallest motif, as a share of the motif size"
+            onChange={(sizeMin) => setFill({ sizeMin })}
+          />
+        </Row>
+      )}
+      <Row label="Row shift">
+        <NumberField
+          value={v.rowShift}
+          min={0}
+          max={100}
+          step={5}
+          suffix="%"
+          title="Move each row sideways at random by up to this share of its step, so rows don't line up. 0: lined up."
+          onChange={(rowShift) => setFill({ rowShift })}
+        />
+      </Row>
+      <Row label="Accents">
+        <NumberField
+          value={v.accents}
+          min={0}
+          max={100}
+          step={1}
+          suffix="%"
+          title="The chance that a motif is drawn as an accent instead"
+          onChange={(accents) => setFill({ accents })}
+        />
+      </Row>
+      {v.accents > 0 && (
+        <Row label="Accent">
+          <select
+            aria-label="Accent kind"
+            title="What an accent is. With a wide nib, dots come out solid."
+            value={v.accentKind}
+            onChange={(e) => setFill({ accentKind: e.target.value as AccentKind })}
+          >
+            <option value="circle">Full circle</option>
+            <option value="dot">Dot</option>
+            <option value="big">Big motif</option>
+            <option value="gap">Gap</option>
+            <option value="mix">A mix</option>
+          </select>
+        </Row>
+      )}
+      <Row label="Ragged ends">
+        <NumberField
+          value={v.raggedEdges}
+          min={0}
+          max={100}
+          step={5}
+          suffix="%"
+          title="Pull each row's ends in by a smoothly varying amount, so even a rectangle gets a stepped outline. 0: rows run to the outline."
+          onChange={(raggedEdges) => setFill({ raggedEdges })}
+        />
+      </Row>
+      <SeedField fill={fill} setFill={setFill} />
+      <Row label="">
+        <label
+          className={styles.check}
+          title="Cut motifs at the outline. Off draws only motifs that fit whole, so rows end on a whole motif."
+        >
+          <input
+            type="checkbox"
+            checked={!!fill.cutMotifs}
+            onChange={(e) => setFill({ cutMotifs: e.target.checked })}
+          />
+          Cut motifs at the outline
+        </label>
+      </Row>
+      {!(nib.on && nibMatches) && (
+        <p className={styles.muted}>
+          With a parallel pen held at {nibAngle}°,{' '}
+          {shape === 'arc' ? 'each arc becomes a crescent' : 'the strokes swell and thin'}.{' '}
+          <button onClick={() => setView({ nib: { ...nib, on: true, angle: nibAngle } })}>
+            Preview with the nib at {nibAngle}°
+          </button>
+        </p>
+      )}
+      {!keepDirection && shape !== 'circle' && (
+        <p className={styles.muted}>
+          To save travel, the plotter may draw some motifs from the other end, so the ink pools at
+          different ends.{' '}
+          <button onClick={setKeepDirection}>Start every motif at the same end</button>
+        </p>
+      )}
+    </>
   );
 }
 

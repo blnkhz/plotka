@@ -55,6 +55,10 @@ Each layer has its own speeds, in the **Fill** tab under **Speed**:
   dry or scratchy pens (fineliners, metallic markers) and for rough paper; faster for gel and
   ballpoint pens on smooth paper.
 - **Moving**: speed with the pen up, between lines (default 75%).
+- **Keep each line's direction**: the path optimizer still picks the order, but draws every line
+  from the end it starts at in the file, fill or doodle instead of whichever end is nearer.
+  Use it with parallel, brush or dip pens, whose strokes look different drawn one way or the
+  other. Lines that touch end to end are still joined. Plots take a little more travel.
 
 The mm/s next to each shows the actual speed on your machine. Speeds are saved in the project,
 and the time estimate follows them. **Use these settings on all layers** copies them to the

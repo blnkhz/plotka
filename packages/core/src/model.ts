@@ -32,7 +32,8 @@ export type FillType =
   | 'spiral'
   | 'ripples'
   | 'dots'
-  | 'stipple';
+  | 'stipple'
+  | 'motifs';
 
 export type FillSettings = {
   type: FillType;
@@ -67,7 +68,7 @@ export type FillSettings = {
   waveShape?: 'sine' | 'triangle' | 'square';
   /** Noise and flow: mm, the size of the bumps. */
   noiseScale?: number;
-  /** Noise, flow and stipple: picks the pattern; the same seed always gives the same result. */
+  /** Noise, flow, stipple and motif rows: picks the pattern; the same seed always gives the same result. */
   seed?: number;
   /** Waves and noise: allow amplitudes that make neighboring lines cross. */
   allowCross?: boolean;
@@ -77,6 +78,28 @@ export type FillSettings = {
   dashLength?: number;
   /** Dots and stipple: which way the dashes point, degrees; defaults to `angle`. */
   dashAngle?: number;
+  /** Motif rows (see MOTIF_DEFAULTS): the repeated shape. */
+  motif?: 'arc' | 'sCurve' | 'chevron' | 'circle';
+  /** Motif rows: which way the motifs open (an S-curve: left / right upright, up / down lying). */
+  motifFacing?: 'left' | 'right' | 'up' | 'down';
+  /** Motif rows: degrees of arc (360 = full circles), or a chevron's opening. */
+  motifSweep?: number;
+  /** Motif rows: % of the motif's size between neighbouring motifs. */
+  motifStep?: number;
+  /** Motif rows: how many motif sizes the rows choose from. */
+  sizeLevels?: number;
+  /** Motif rows: the smallest motif size, % of the spacing. */
+  sizeMin?: number;
+  /** Motif rows: the most a row moves sideways, % of its step. */
+  rowShift?: number;
+  /** Motif rows: % chance that a motif is drawn as an accent. */
+  accents?: number;
+  /** Motif rows: what an accent is (a full circle by default). */
+  accentKind?: 'circle' | 'dot' | 'big' | 'gap' | 'mix';
+  /** Motif rows: clip motifs at the outline instead of drawing only whole ones. */
+  cutMotifs?: boolean;
+  /** Motif rows: % of each row's width that noise may pull its ends in by (0 = off). */
+  raggedEdges?: number;
 };
 
 /**
@@ -108,6 +131,11 @@ export type LayerSettings = {
   drawOutline: boolean;
   /** Later shapes in the layer hide the parts of earlier ones they cover, like in the SVG. */
   hideCovered: boolean;
+  /**
+   * The path optimiser keeps each open line's drawing direction (it may still reorder lines).
+   * For a parallel pen, so every stroke starts at the same end. Off by default.
+   */
+  keepDirection?: boolean;
   /** Repeat the layer with slight shifts. Null or count 1 = off. */
   passes?: PassSettings | null;
   /** Moved and resized on the page (in the preview's Arrange mode). Null = where it falls. */
