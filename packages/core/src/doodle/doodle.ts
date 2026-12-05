@@ -15,6 +15,8 @@ export type DoodleStroke = {
   points: Vec2[];
   /** A placed shape, not a hand-drawn line: a closed polygon, never smoothed or fitted. */
   exact?: boolean;
+  /** How far smooth noise moves the processed line about, mm (unset = none). */
+  noise?: number;
 };
 
 /**
@@ -25,7 +27,12 @@ export type DoodleStroke = {
 export type BooleanOp = 'union' | 'subtract' | 'intersect' | 'exclude';
 
 /** Closed shapes combined with a boolean operation. Kept as its pieces, never baked. */
-export type DoodleShape = { op: BooleanOp; items: DoodleItem[] };
+export type DoodleShape = {
+  op: BooleanOp;
+  items: DoodleItem[];
+  /** Noise for the combined outline, mm (the pieces' own noise is not used while combined). */
+  noise?: number;
+};
 
 /** What a doodle is made of: strokes as drawn, and combined shapes. */
 export type DoodleItem = DoodleStroke | DoodleShape;
@@ -45,12 +52,6 @@ export type DoodleSettings = {
   fillClosed: boolean;
   /** With fillClosed: also draw the outline of filled shapes. Off = fill only. */
   keepOutlines: boolean;
-  /**
-   * How far smooth noise moves the lines about, mm (0 = off, up to 10). One noise field for the
-   * whole doodle, applied after smoothing and combining, so outlines that meet still meet and
-   * fills follow their outlines.
-   */
-  noise: number;
 };
 
 export const defaultDoodleSettings = (): DoodleSettings => ({
@@ -60,7 +61,6 @@ export const defaultDoodleSettings = (): DoodleSettings => ({
   closeGap: 3,
   fillClosed: false,
   keepOutlines: true,
-  noise: 0,
 });
 
 /** Largest doodle noise, mm. */
@@ -287,11 +287,25 @@ export function itemShape(item: DoodleItem, s: DoodleSettings): Shape | null {
   );
 }
 
-/** Turns one doodle item into a clean vector path (null if nothing is left of it). */
-export function processItem(item: DoodleItem, s: DoodleSettings): DoodlePath | null {
+/**
+ * Turns one doodle item into a vector path, roughened by its noise (`rough` false: without
+ * it). Noise comes from one field for the whole doodle, applied after smoothing and combining,
+ * so outlines that meet still meet and fills follow their outlines.
+ */
+export function processItem(item: DoodleItem, s: DoodleSettings, rough = true): DoodlePath | null {
   const p = processClean(item, s);
-  const noise = Math.min(Math.max(s.noise ?? 0, 0), MAX_DOODLE_NOISE);
+  const noise = rough ? itemNoise(item) : 0;
   return p && noise > 0 ? roughen(p, noise) : p;
+}
+
+/** An item's noise in mm, 0 to `MAX_DOODLE_NOISE`. */
+export const itemNoise = (item: DoodleItem): number =>
+  Math.min(Math.max(item.noise ?? 0, 0), MAX_DOODLE_NOISE);
+
+/** The same item with this much noise (none: the field left out). */
+export function withNoise<T extends DoodleItem>(item: T, noise: number): T {
+  const { noise: _old, ...rest } = item;
+  return (noise > 0 ? { ...rest, noise } : rest) as T;
 }
 
 /** `processItem` without the noise. */

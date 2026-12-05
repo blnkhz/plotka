@@ -3,6 +3,8 @@ import { useThemeKey } from '../lib/useThemeKey';
 import {
   isDoodleShape,
   MAX_DOODLE_NOISE,
+  itemNoise,
+  withNoise,
   moveItem,
   primitiveStroke,
   strokeNear,
@@ -121,7 +123,10 @@ export function DoodlePad() {
   const shapes = useMemo(() => strokes.map((s) => itemShape(s, settings)), [strokes, settings]);
   // The count is of the clean curves or lines: noise only cuts them into fine pieces.
   const clean = useMemo(
-    () => (settings.noise ? strokes.map((s) => processItem(s, { ...settings, noise: 0 })) : null),
+    () =>
+      strokes.some((s) => itemNoise(s) > 0)
+        ? strokes.map((s) => processItem(s, settings, false))
+        : null,
     [strokes, settings],
   );
   // Placed shapes aren't fitted, so they don't count towards "strokes → curves".
@@ -360,7 +365,11 @@ export function DoodlePad() {
   };
   const combine = (op: BooleanOp) => {
     const ids = [...selected].sort((a, b) => a - b);
-    const shape: DoodleItem = { op, items: ids.map((i) => strokes[i]!) };
+    // The combined shape keeps the bottom shape's noise.
+    const shape: DoodleItem = withNoise(
+      { op, items: ids.map((i) => strokes[i]!) },
+      itemNoise(strokes[ids[0]!]!),
+    );
     if (!processItem(shape, settings)) {
       setNote(
         op === 'intersect' ? "These shapes don't overlap." : 'Nothing would be left of them.',
@@ -378,12 +387,32 @@ export function DoodlePad() {
   const separate = () => {
     if (!single || !isDoodleShape(single)) return;
     const i = selected[0]!;
-    const next = [...strokes.slice(0, i), ...single.items, ...strokes.slice(i + 1)];
+    // Pieces without noise of their own take the combined shape's.
+    const pieces = single.items.map((it) =>
+      it.noise === undefined && single.noise ? withNoise(it, single.noise) : it,
+    );
+    const next = [...strokes.slice(0, i), ...pieces, ...strokes.slice(i + 1)];
     setStrokes(next);
     select(
       next,
       single.items.map((_, k) => i + k),
     );
+  };
+  // Noise belongs to each item: the slider changes the selected ones, or all of them when
+  // nothing is selected (open strokes can't be selected).
+  const noiseTargets = selected.length ? selected : strokes.map((_, i) => i);
+  const noiseValue = noiseTargets.length ? itemNoise(strokes[noiseTargets[0]!]!) : 0;
+  // One drag of the slider is one undo step.
+  const noiseGesture = useRef(false);
+  const setNoise = (v: number) => {
+    const next = strokes.map((it, i) => (noiseTargets.includes(i) ? withNoise(it, v) : it));
+    setStrokes(next, noiseGesture.current);
+    noiseGesture.current = true;
+    // Keep the selection: it belongs to the item list, which just changed.
+    if (selected.length) select(next, selected);
+  };
+  const endNoise = () => {
+    noiseGesture.current = false;
   };
   const closedCount = shapes.filter((sh) => sh?.length).length;
   const drawn = strokes.flatMap(itemStrokes);
@@ -657,11 +686,20 @@ export function DoodlePad() {
                 min={0}
                 max={MAX_DOODLE_NOISE}
                 step={0.1}
-                value={settings.noise ?? 0}
-                onChange={(e) => setDoodleSettings({ noise: Number(e.target.value) })}
+                value={noiseValue}
+                disabled={!strokes.length}
+                onChange={(e) => setNoise(Number(e.target.value))}
+                onPointerUp={endNoise}
+                onKeyUp={endNoise}
+                onBlur={endNoise}
               />
+              <span className={styles.muted}>{noiseValue ? `${noiseValue} mm` : 'off'}</span>
+            </Row>
+            <Row label="">
               <span className={styles.muted}>
-                {settings.noise ? `${settings.noise} mm` : 'off'}
+                {selected.length
+                  ? `For the ${selected.length === 1 ? 'selected shape' : `${selected.length} selected shapes`} only.`
+                  : 'For everything. Select shapes to change only those.'}
               </span>
             </Row>
             <Row label="">

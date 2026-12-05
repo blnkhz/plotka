@@ -44,6 +44,7 @@ test('doodle, turn it into vectors, then tile it', async () => {
   await expect(page.getByText('3 mm', { exact: true })).toBeVisible();
   await expect(page.getByText(counted!)).toBeVisible();
   if (shots) await page.screenshot({ path: join(shots, 'doodle-noise.png') });
+  await expect(page.getByText('For everything. Select shapes to change only those.')).toBeVisible();
   await page.getByLabel('Noise').fill('0');
 
   await page.getByRole('button', { name: 'Use drawing' }).click();
@@ -343,5 +344,47 @@ test('doodle: place basic shapes, move them and combine them', async () => {
   await page.mouse.click(cx - 200, cy);
   await page.keyboard.press('Backspace');
   await expect(pad.getByText(/^0 strokes →/)).toBeVisible();
+  await app.close();
+});
+
+test('doodle: noise changes only the selected shapes', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.locator('#root > div').waitFor();
+  await page.getByRole('button', { name: 'Doodle…' }).click();
+  const pad = page.getByRole('dialog', { name: 'Doodle' });
+  const box = (await page.getByTestId('doodle-canvas').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const noise = pad.getByLabel('Noise');
+  const shown = (text: string) => expect(pad.getByText(text, { exact: true })).toBeVisible();
+
+  // A rectangle, then an ellipse: the new ellipse is selected.
+  await pad.getByRole('button', { name: 'Rectangle' }).click();
+  await page.mouse.click(cx - 150, cy);
+  await pad.getByRole('button', { name: 'Ellipse' }).click();
+  await page.mouse.click(cx + 150, cy);
+  await shown('For the selected shape only.');
+  await noise.fill('4');
+  await shown('4 mm');
+  // Still selected after the change.
+  await shown('For the selected shape only.');
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-noise-selected.png') });
+
+  // The rectangle has none; the ellipse keeps its 4 mm.
+  await page.mouse.click(cx - 150, cy);
+  await shown('off');
+  await page.mouse.click(cx + 150, cy);
+  await shown('4 mm');
+
+  // Nothing selected: the slider is for everything.
+  await page.mouse.click(cx, cy - 250);
+  await shown('For everything. Select shapes to change only those.');
+
+  // Undo takes the ellipse's noise away again.
+  await pad.getByRole('button', { name: 'Undo' }).click();
+  await page.mouse.click(cx + 150, cy);
+  await shown('off');
   await app.close();
 });

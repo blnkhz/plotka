@@ -47,12 +47,16 @@ Your strokes are kept as drawn, so you can change these at any time:
   into straight segments with as few corners as possible.
 - **Smoothing**: from 0 (as drawn) to 100 (very smooth). Higher values remove more of the hand
   wobble and give fewer curves or corners.
-- **Noise**: lets every line wander, like a shaky hand or rough paper, by up to this many mm
-  (off by default). It works on everything in the doodle, placed shapes and combined shapes
-  too, after smoothing, so a perfect rectangle can come out hand-drawn. Lines that meet still
-  meet and fills follow their outlines, because the whole doodle shares one noise pattern; the
-  same drawing always wobbles the same way. Moving a shape gives it a different wobble. With
-  noise, curves are drawn as fine straight segments.
+- **Noise**: lets lines wander, like a shaky hand or rough paper, by up to this many mm (off
+  by default). Each shape keeps its own noise: with shapes selected, the slider changes only
+  those; with nothing selected, it changes everything, open strokes too (they can't be
+  selected). New strokes and shapes start without noise. Noise works after smoothing, so a
+  perfect rectangle can come out hand-drawn, and fills follow their outlines. Shapes with the
+  same noise that meet still meet, because the whole doodle shares one noise pattern, and the
+  same drawing always wobbles the same way; moving a shape gives it a different wobble. A
+  combined shape has one noise for its whole outline (it starts with the bottom shape's), and
+  Separate gives it back to the pieces. One drag of the slider is one Undo. With noise, curves
+  are drawn as fine straight segments.
 - **Keep sharp corners**: corners you drew stay sharp instead of being rounded off.
 - **Close shapes when the ends meet**: a stroke that ends near where it started becomes a
   closed shape.

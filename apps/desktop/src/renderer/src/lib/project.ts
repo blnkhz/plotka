@@ -7,6 +7,8 @@ import {
   MARK_SHAPES,
   type DitherSettings,
   defaultDoodleSettings,
+  itemNoise,
+  withNoise,
   defaultFillSettings,
   defaultOptimizeSettings,
   defaultPageSetup,
@@ -312,6 +314,9 @@ function parsePipeline(v: unknown): PipelineStep[] {
 const BOOLEAN_OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
 
 /** Doodle strokes and combined shapes (a tree of them); damaged entries are left out. */
+/** A doodle item's noise, mm (0 if missing or not a number). */
+const noiseOf = (s: Obj) => (isNum(s['noise']) ? itemNoise({ points: [], noise: s['noise'] }) : 0);
+
 function parseStrokes(v: unknown, depth = 0): DoodleItem[] {
   if (!Array.isArray(v) || depth > 50) return [];
   return v
@@ -319,14 +324,14 @@ function parseStrokes(v: unknown, depth = 0): DoodleItem[] {
       if (!isObj(s)) return null;
       if (BOOLEAN_OPS.includes(s['op'] as BooleanOp)) {
         const items = parseStrokes(s['items'], depth + 1);
-        return items.length ? { op: s['op'] as BooleanOp, items } : null;
+        return items.length ? withNoise({ op: s['op'] as BooleanOp, items }, noiseOf(s)) : null;
       }
       if (!Array.isArray(s['points'])) return null;
       const points = s['points']
         .filter((p): p is Obj => isObj(p) && isNum(p['x']) && isNum(p['y']))
         .map((p) => ({ x: p['x'] as number, y: p['y'] as number }));
       if (!points.length) return null;
-      return s['exact'] === true ? { points, exact: true } : { points };
+      return withNoise(s['exact'] === true ? { points, exact: true } : { points }, noiseOf(s));
     })
     .filter((s): s is DoodleItem => !!s);
 }

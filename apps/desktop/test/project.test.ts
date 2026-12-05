@@ -288,6 +288,26 @@ describe('project files (PROJ-1)', () => {
     expect(empty).toMatchObject({ id: 'empty', name: 'Layer 1', strokes: [] });
   });
 
+  it("keeps each doodle item's noise, clamped, and none when missing", () => {
+    const raw = JSON.parse(serializeProject(sample())) as { doodles: Record<string, unknown>[] };
+    const points = [
+      { x: 0, y: 0 },
+      { x: 9, y: 0 },
+      { x: 9, y: 9 },
+    ];
+    raw.doodles[0]!['strokes'] = [
+      { points, noise: 2.5 },
+      { points, exact: true, noise: 40 },
+      { points, noise: 'lots' },
+      { op: 'union', items: [{ points, noise: 1 }, { points }], noise: 3 },
+    ];
+    const [a, b, c, d] = parseProject(JSON.stringify(raw)).doodles[0]!.strokes;
+    expect(a).toEqual({ points, noise: 2.5 });
+    expect(b).toEqual({ points, exact: true, noise: 10 });
+    expect(c).toEqual({ points });
+    expect(d).toEqual({ op: 'union', items: [{ points, noise: 1 }, { points }], noise: 3 });
+  });
+
   it('leaves out damaged layer duplicates', () => {
     const raw = JSON.parse(serializeProject(sample())) as { layerCopies: unknown[] };
     const good = raw.layerCopies[0];

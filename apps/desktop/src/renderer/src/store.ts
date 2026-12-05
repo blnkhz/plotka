@@ -235,8 +235,11 @@ type State = {
   /** Opens help, at a topic (and section) if given. */
   openHelp(topic?: string, anchor?: string): void;
   closeHelp(): void;
-  /** Changes the doodle's strokes and shapes as one undoable step. */
-  setDoodleItems(next: DoodleItem[]): void;
+  /**
+   * Replaces the doodle's items as one undo step. `continuing`: part of the change just made
+   * (a slider being dragged), so it joins that step instead of adding one.
+   */
+  setDoodleItems(next: DoodleItem[], continuing?: boolean): void;
   /** Undo / redo the last change in the doodle pad (draw, erase, clear, combine...). */
   doodleUndo(): void;
   doodleRedo(): void;
@@ -845,12 +848,15 @@ export const useStore = create<State>()((set, get) => ({
       },
     })),
   closeHelp: () => set((s) => ({ help: { ...s.help, open: false } })),
-  setDoodleItems: (next) =>
+  setDoodleItems: (next, continuing) =>
     set((s) => ({
       doodle: {
         ...s.doodle,
         strokes: next,
-        past: [...s.doodle.past, s.doodle.strokes].slice(-DOODLE_HISTORY),
+        past:
+          continuing && s.doodle.past.length
+            ? s.doodle.past
+            : [...s.doodle.past, s.doodle.strokes].slice(-DOODLE_HISTORY),
         future: [],
       },
     })),
