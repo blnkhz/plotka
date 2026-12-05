@@ -14,16 +14,10 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
 
 ## Requested
 
-- **Text as shapes** (asked 2026-12-04; in progress, see `docs/dev/plans/text-shapes.md`): fill a text block's letters with any fill type, and let
-  transforms (Tile, Tessellate…) work on text, which the page fit and transforms skip today.
-  - Letter shapes: Thread outline's closed outlines (with holes) become fill regions;
-    single-stroke fonts (Hershey, Thread, nib fonts) are thickened into a band first, with a
-    Weight setting like Thread outline's.
-  - Live, not one-way: a "Fill letters" switch on the text item, so the words, font, size and
-    weight stay editable and the fill follows. The text layer carries its own fill, outline,
-    speed and transform settings.
-  - Later, a one-way "Convert to shapes" button that turns a text block into an ordinary
-    artwork layer.
+- **Text as shapes** (asked 2026-12-04): done, see `docs/dev/plans/text-shapes.md`. Fill
+  letters with any fill type, and repeat text with the transforms. Still open: a one-way
+  "Convert to shapes" button.
+- **Scatter for Tile and Tessellate**: done, see `docs/dev/plans/scatter.md`.
 
 ## Remaining spec stories (P2 and later)
 

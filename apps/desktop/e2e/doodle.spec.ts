@@ -57,6 +57,19 @@ test('doodle, turn it into vectors, then tile it', async () => {
   await expect(page.getByText(/\d+ paths · draw/)).toBeVisible();
   if (shots) await page.screenshot({ path: join(shots, 'tile.png') });
 
+  // Leave out drops some tiles: less to draw.
+  const drawn = async () =>
+    Number((await page.getByText(/\d+ paths · draw/).textContent())!.match(/draw ([\d.]+)/)![1]);
+  const all = await drawn();
+  const leaveOut = page.getByRole('spinbutton', { name: 'Leave out', exact: true });
+  await leaveOut.fill('50');
+  await leaveOut.press('Enter');
+  await expect.poll(drawn).toBeLessThan(all);
+  if (shots) await page.screenshot({ path: join(shots, 'tile-leave-out.png') });
+  await leaveOut.fill('0');
+  await leaveOut.press('Enter');
+  await expect.poll(drawn).toBe(all);
+
   // Turning the step off restores the single drawing.
   await page.getByLabel('Use Tile').uncheck();
   if (shots) await page.screenshot({ path: join(shots, 'tile-off.png') });
