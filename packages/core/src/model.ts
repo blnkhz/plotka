@@ -129,6 +129,11 @@ export type LayerSettings = {
   drawOutline: boolean;
   /** Later shapes in the layer hide the parts of earlier ones they cover, like in the SVG. */
   hideCovered: boolean;
+  /**
+   * The path optimiser keeps each open line's drawing direction (it may still reorder lines).
+   * For a parallel pen, so every stroke starts at the same end. Off by default.
+   */
+  keepDirection?: boolean;
   /** Repeat the layer with slight shifts. Null or count 1 = off. */
   passes?: PassSettings | null;
   /** Moved and resized on the page (in the preview's Arrange mode). Null = where it falls. */

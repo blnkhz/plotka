@@ -5,9 +5,14 @@ import { PointGrid } from './grid';
 /**
  * OPT-2: joins open polylines whose endpoints are within `tolerance`, reversing as needed,
  * so the pen doesn't lift between touching paths. A merged chain whose ends meet becomes closed.
- * Closed polylines are left alone.
+ * Closed polylines are left alone. With `keepDirection`, lines are only joined end to start, so
+ * none is reversed.
  */
-export function mergeTouching(paths: Polyline[], tolerance = 0.1): Polyline[] {
+export function mergeTouching(
+  paths: Polyline[],
+  tolerance = 0.1,
+  keepDirection = false,
+): Polyline[] {
   const open = paths.filter((p) => !p.closed && p.points.length > 1);
   const out: Polyline[] = paths.filter((p) => p.closed || p.points.length <= 1);
   if (open.length < 2 || tolerance <= 0) return [...out, ...open];
@@ -32,7 +37,11 @@ export function mergeTouching(paths: Polyline[], tolerance = 0.1): Polyline[] {
     for (const dir of ['end', 'start'] as const) {
       for (;;) {
         const tip = dir === 'end' ? pts[pts.length - 1]! : pts[0]!;
-        const id = grid.nearest(tip, tolerance);
+        // Kept directions: our end may only meet a start (id even), our start only an end.
+        const accept = keepDirection
+          ? (id: number) => ((id & 1) === 0) === (dir === 'end')
+          : undefined;
+        const id = grid.nearest(tip, tolerance, accept);
         if (id === -1) break;
         const j = id >> 1;
         const atStart = (id & 1) === 0;

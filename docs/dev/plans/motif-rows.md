@@ -50,10 +50,16 @@ overlapping crescents, with a stepped outline and the odd accent.
 - Whole-motif checks sample every line every 0.25 mm, so a chevron's straight arms can't cut
   across a concave corner between their points.
 
+## Keep stroke direction (done)
+
+- `LayerSettings.keepDirection` (off by default), carried to the layer's toolpath. With it the
+  optimiser never reverses an open line: the greedy order enters lines only at their start,
+  merging only joins an end to a start, and 2-opt only reverses runs of closed paths. Dedupe,
+  simplify and closed-start rotation already keep direction.
+- Fill tab: a checkbox under Speed, and a button in the motif fields that turns it on.
+
 ## Later
 
-- Keep stroke direction: an option for the path optimiser not to reverse a layer's lines, so a
-  parallel pen starts every arc at the same tip (where the ink pools).
 - Noise outline: each row's start and end from 1D noise, so a plain rectangle grows a stepped
   silhouette without drawing one.
 - Per-row sweep and facing variation.

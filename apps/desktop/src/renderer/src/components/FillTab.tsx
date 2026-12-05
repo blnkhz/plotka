@@ -227,7 +227,16 @@ export function FillTab() {
                   <WavyFields fill={fill} type={type} setFill={setFill} />
                 )}
                 {type === 'flow' && <FlowFields fill={fill} setFill={setFill} />}
-                {type === 'motifs' && <MotifFields fill={fill} setFill={setFill} />}
+                {type === 'motifs' && (
+                  <MotifFields
+                    fill={fill}
+                    setFill={setFill}
+                    keepDirection={!!layer.settings.keepDirection}
+                    setKeepDirection={() =>
+                      setLayer(layer.id, { settings: { keepDirection: true } })
+                    }
+                  />
+                )}
                 {(type === 'dots' || type === 'stipple') && (
                   <Row label="Dash length">
                     <NumberField
@@ -418,6 +427,7 @@ export function FillTab() {
                         speedPenDown: layer.settings.speedPenDown,
                         speedPenUp: layer.settings.speedPenUp,
                         hideCovered: layer.settings.hideCovered,
+                        keepDirection: layer.settings.keepDirection,
                       },
                     });
               }}
@@ -671,9 +681,14 @@ const crescentNibAngle = (facing: MotifFacing) =>
 function MotifFields({
   fill,
   setFill,
+  keepDirection,
+  setKeepDirection,
 }: {
   fill: FillSettings;
   setFill: (patch: Partial<FillSettings>) => void;
+  /** The layer's "Keep each line's direction". */
+  keepDirection: boolean;
+  setKeepDirection: () => void;
 }) {
   const nib = useStore((s) => s.view.nib);
   const setView = useStore((s) => s.setView);
@@ -835,6 +850,13 @@ function MotifFields({
           <button onClick={() => setView({ nib: { ...nib, on: true, angle: nibAngle } })}>
             Preview with the nib at {nibAngle}°
           </button>
+        </p>
+      )}
+      {!keepDirection && shape !== 'circle' && (
+        <p className={styles.muted}>
+          To save travel, the plotter may draw some motifs from the other end, so the ink pools at
+          different ends.{' '}
+          <button onClick={setKeepDirection}>Start every motif at the same end</button>
         </p>
       )}
     </>

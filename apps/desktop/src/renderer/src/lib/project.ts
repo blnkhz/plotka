@@ -252,7 +252,7 @@ function parseLayerSettings(v: unknown): Partial<LayerSettings> | undefined {
   const out: Partial<LayerSettings> = {};
   for (const k of ['speedPenDown', 'speedPenUp', 'penPosUp', 'penPosDown'] as const)
     if (isNum(v[k])) out[k] = Math.min(100, Math.max(0, v[k]));
-  for (const k of ['drawOutline', 'hideCovered'] as const)
+  for (const k of ['drawOutline', 'hideCovered', 'keepDirection'] as const)
     if (typeof v[k] === 'boolean') out[k] = v[k];
   if ('fill' in v) {
     const f = parseFill(v['fill']);

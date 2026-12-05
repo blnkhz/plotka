@@ -67,7 +67,10 @@ layers** copies them (and the layer's speeds) to the others.
   - Only motifs that fit whole are drawn, so each row ends on a whole arc and the outline comes
     out stepped. Tick **Cut motifs at the outline** to fill right up to the edge instead.
 
-  Each arc is drawn from its upper tip down. To see the crescents, preview with the parallel
+  Each arc is made to be drawn from its upper tip down, but the path optimizer may start some
+  from the other end to save travel. To draw them all the same way (so a parallel pen's ink
+  pools at the same end), click **Start every motif at the same end**, which ticks the layer's
+  **Keep each line's direction** under **Speed**. To see the crescents, preview with the parallel
   pen: hold the nib at 0° for arcs opening left or right, 90° for up or down. The Fill tab has
   a button that sets this. Crescents read best with a motif size about 4 to 6 times the nib
   width (15 to 20 mm for a 3.8 mm nib).

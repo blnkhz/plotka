@@ -5,6 +5,8 @@ import type { PlotDocument, Polyline } from '../model';
 export type LayerToolpath = {
   layerId: string;
   paths: Polyline[];
+  /** Open lines must be drawn in the direction they're stored (the layer's `keepDirection`). */
+  keepDirection?: boolean;
 };
 
 export type Toolpath = { layers: LayerToolpath[] };
@@ -17,7 +19,11 @@ export function buildToolpath(doc: PlotDocument): Toolpath {
   return {
     layers: doc.layers
       .filter((l) => l.plot)
-      .map((l) => ({ layerId: l.id, paths: l.strokes.filter((p) => p.points.length > 1) })),
+      .map((l) => ({
+        layerId: l.id,
+        paths: l.strokes.filter((p) => p.points.length > 1),
+        ...(l.settings.keepDirection && { keepDirection: true }),
+      })),
   };
 }
 

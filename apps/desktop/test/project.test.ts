@@ -38,6 +38,7 @@ const sample = (): ProjectData => ({
         fill: { type: 'dots', spacing: 0.8, angle: 30, inset: 0.2, connect: false, jitter: 0.5 },
         passes: { ...defaultPassSettings(), count: 4, colors: ['#112233'] },
         hideCovered: false,
+        keepDirection: true,
       },
     },
   },

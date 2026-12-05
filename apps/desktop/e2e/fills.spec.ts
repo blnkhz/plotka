@@ -334,6 +334,15 @@ test('motif rows: arcs in rows, whole or cut, previewed with the nib', async () 
   await expect(nibButton).toHaveCount(0);
   await page.getByLabel('Motif opens').selectOption('up');
   await expect(page.getByRole('button', { name: 'Preview with the nib at 90°' })).toBeVisible();
+
+  // The direction hint turns on the layer's "Keep each line's direction", then goes away.
+  const keep = page.getByLabel("Keep each line's direction");
+  await expect(keep).not.toBeChecked();
+  await page.getByRole('button', { name: 'Start every motif at the same end' }).click();
+  await expect(keep).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Start every motif at the same end' })).toHaveCount(
+    0,
+  );
   await settle();
   if (shots) await page.screenshot({ path: join(shots, 'fill-motifs.png') });
   await app.close();
