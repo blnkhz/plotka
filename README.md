@@ -19,7 +19,8 @@ been tried on a real Windows PC yet: [testers wanted](#install).
 
 - Open SVGs from Illustrator, Inkscape, Figma, Affinity Designer and code, or draw a doodle and
   turn it into clean curves or straight lines. Place rectangles, ellipses, triangles, hexagons
-  and stars, and merge, cut or intersect shapes
+  and stars, and merge, cut or intersect shapes. Noise makes the lines wander like a shaky hand,
+  and each shape can have its own smoothing, noise and fill
 
   ![Doodle pad: a circle with a star cut out of it, a house merged from a square and a triangle, and two hand-drawn lines, with the shape buttons and vector settings](docs/screenshots/doodle.png)
 
@@ -39,9 +40,11 @@ been tried on a real Windows PC yet: [testers wanted](#install).
   ![3D model pad: a cube on the left, its parallel slices as they will be plotted on the right](docs/screenshots/3d-model.png)
 
 - Paper presets, margins, fit and alignment
-- Text in single-stroke Hershey fonts (six styles), typed in the app or from SVG text, and a
-  blackletter (plain or ornate) and a Gothic and a Rotunda made of broad-nib strokes for a
-  parallel pen, sized from the nib
+- Text in six single-stroke Hershey fonts, typed in the app or read from SVG text. Three
+  connected fonts, Thread, Thread outline and Thread gothic outline, draw each line of text as
+  one stroke or one outline. For a parallel pen there are four hands made of broad-nib strokes
+  and sized from the nib: Blackletter, Blackletter ornate, Gothic and Rotunda. Every font can
+  have noise, letters can be filled with any fill, and text can be repeated with the transforms
 
   !["Hello plotter" in the Script Hershey font, with the text settings](docs/screenshots/text.png)
 
@@ -49,9 +52,9 @@ been tried on a real Windows PC yet: [testers wanted](#install).
 
 - Fills: lines (or a zigzag), crosshatch, triangles, hexagons, waves (smooth, zigzag, square),
   noise, flow, concentric, spiral, ripples, dots, stipple and motif rows (arcs, S-curves,
-  chevrons or circles in rows, which a parallel pen turns into crescents), with spacing from the fill color;
-  keep the pen down between lines, with rounded turns; shapes on top hide the ones underneath,
-  like in the file
+  chevrons or circles in rows, which a parallel pen turns into crescents). Spacing can follow
+  the fill color, the pen can stay down between lines with rounded turns, and shapes on top hide
+  the ones underneath, as they do in the file
 
   ![A circle and a triangle filled with ripples, with the fill settings](docs/screenshots/fill.png)
 
@@ -61,17 +64,18 @@ been tried on a real Windows PC yet: [testers wanted](#install).
   ![A shape filled with lines and plotted in three passes, in blue, black and red](docs/screenshots/passes.png)
 
 - Transforms: tile on a grid, or tessellate with all 17 wallpaper patterns (square, triangle and
-  hexagon rotations, kaleidoscopes, glides)
+  hexagon rotations, kaleidoscopes, glides). Leave out copies at random, or vary their size and
+  angle
 
   ![Artwork tessellated with a hexagonal kaleidoscope pattern across the page](docs/screenshots/tessellate.png)
 
 - Path optimization to cut pen-up travel
-- Accurate preview with a time estimate from the same motion plan the plotter follows
+- A preview and time estimate from the same motion plan the plotter follows
 
   ![A paused plot: the pen position in the preview, progress, stats per layer and path optimization](docs/screenshots/plot.png)
 
 - Direct USB control: connect, jog, pen-height sliders, start / pause / resume / stop, the
-  machine's pause button
+  machine's pause button, and a calibration sheet for A4 or Letter to check a new plotter
 
   ![Machine tab: connection, jog buttons, pen height sliders and the machine profile](docs/screenshots/machine.png)
 
@@ -126,15 +130,15 @@ flowchart LR
   E --> G[EBB commands<br>over USB]
 ```
 
-- **`packages/core`** is pure TypeScript with no Electron, DOM or Node APIs: importers, fills,
+- `packages/core` is pure TypeScript with no Electron, DOM or Node APIs: importers, fills,
   transforms, path optimization and the document model. It's where most of the unit tests are.
-- **`packages/plotter`** speaks the EiBotBoard protocol and plans the motion: acceleration,
+- `packages/plotter` speaks the EiBotBoard protocol and plans the motion: acceleration,
   cornering speed and pen lifts, in short timed moves the board can queue.
-- **The preview and the plotter use the same motion plan**, so the time estimate is what the plot
-  actually takes, and playback shows the real drawing order.
-- **A simulated plotter** runs the same plan without hardware. The tests use it, so nothing in
+- The preview and the plotter use the same motion plan, so the time estimate comes from the
+  moves the plotter will make, and playback shows the real drawing order.
+- A simulated plotter runs the same plan without hardware. The tests use it, so nothing in
   CI ever moves a real pen.
-- **`apps/desktop`** is the Electron app. Heavy work (fills, slicing, planning) runs off the main
+- `apps/desktop` is the Electron app. Heavy work (fills, slicing, planning) runs off the main
   thread so the window stays responsive.
 
 The choices behind it are in [docs/decisions.md](docs/decisions.md), and every hardware value
@@ -142,11 +146,16 @@ and where it came from is in [docs/hardware-notes.md](docs/hardware-notes.md).
 
 ## How it's built
 
-I built Plotka using Claude Code, working from a detailed spec I wrote (docs/dev/spec.md). The spec defines the product, architecture, and features as user stories with clear acceptance criteria. Development followed that spec, one story at a time, with a short implementation plan before each larger feature (docs/dev).
+I built Plotka with Claude Code, from a spec I wrote ([docs/dev/spec.md](docs/dev/spec.md)). It
+describes the product and its architecture, and lists the features as user stories with
+acceptance criteria. Claude Code and I worked through it one story at a time, with a short plan in
+[docs/dev](docs/dev) before each larger feature.
 
-I led the product and engineering decisions throughout: defining what to build and in what order, shaping how plots look and feel, documenting architectural decisions (docs/decisions.md), reviewing implementations, and testing on a real AxiDraw. Claude Code handled most of the implementation, while I directed the process and validated the results.
+I decided what to build and in what order, shaped how plots look and feel, documented the
+architectural decisions ([docs/decisions.md](docs/decisions.md)), reviewed the code and tested
+it on a real AxiDraw. Claude Code wrote most of the code.
 
-CI runs unit and end-to-end tests on every push, including tests that drive the actual app.
+CI runs the unit tests and the end-to-end tests, which drive the real app, on every push.
 
 ## Development
 
