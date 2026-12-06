@@ -5,6 +5,7 @@ import { ornateGlyph } from './blackletter-ornate';
 import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-gothic';
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
+import { HERSHEY_EXTRAS } from './hershey-extras';
 import { normalizeShape, strokeOutline, unionShapes, type Shape } from '../geometry/polygon';
 import { wobble } from '../geometry/wobble';
 import { THREAD_CAP, THREAD_OUTLINE_WIDTH, threadGlyph, threadOutlineGlyph } from './thread';
@@ -280,8 +281,9 @@ function glyph(font: TextFont, code: number): Glyph {
   const data: readonly string[] = HERSHEY_DATA[font].glyphs;
   const g = data[code - 32] ?? data['?'.charCodeAt(0) - 32]!;
   const v = (c: string) => c.charCodeAt(0) - 82; // 'R'
+  const extra = HERSHEY_EXTRAS[font]?.[String.fromCharCode(code)];
   const left = v(g[0]!);
-  const right = v(g[1]!);
+  const right = extra?.right ?? v(g[1]!);
   const strokes: Vec2[][] = [];
   let cur: Vec2[] = [];
   for (let i = 2; i + 1 < g.length; i += 2) {
@@ -293,6 +295,7 @@ function glyph(font: TextFont, code: number): Glyph {
     cur.push({ x: v(g[i]!) - left, y: v(g[i + 1]!) });
   }
   if (cur.length > 1) strokes.push(cur);
+  for (const st of extra?.strokes ?? []) strokes.push(st.map(([x, y]) => ({ x: x - left, y })));
   const out = { advance: right - left, strokes };
   cache.set(key, out);
   return out;
