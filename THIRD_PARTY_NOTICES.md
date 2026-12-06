@@ -67,7 +67,9 @@ THE SOFTWARE.
 
 Single-stroke font data for text (`packages/core/src/text/hershey-data.ts`, converted from the
 Usenet distribution's `.jhf` files: futural, futuram, timesr, timesi, scripts, gothiceng; via
-https://emergent.unpythonic.net/software/hershey).
+https://emergent.unpythonic.net/software/hershey). Plotka adds a short wedge at the bottom right
+of the Gothic lowercase c and e (`packages/core/src/text/hershey-extras.ts`); the data itself is
+unchanged.
 
 ```text
 USE RESTRICTION:

@@ -79,6 +79,23 @@ describe('single-stroke text (LATER-6)', () => {
       expect(t.width).toBeGreaterThan(0);
     }
   });
+
+  it("Gothic's c and e end in a wedge at the bottom right, like o", () => {
+    const size = 21; // 1 mm per Hershey unit
+    for (const ch of ['c', 'e']) {
+      const t = layoutText(ch, { font: 'gothic', size });
+      const o = layoutText('o', { font: 'gothic', size });
+      // Three more strokes than Hershey's own (6), reaching the right of the bowl near the baseline.
+      expect(t.lines).toHaveLength(9);
+      const foot = t.lines.flatMap((l) => l.points).filter((p) => p.y > 17 && p.y < 21.5);
+      expect(Math.max(...foot.map((p) => p.x))).toBeGreaterThan(12);
+      // One unit wider than Hershey's 14, and still narrower than o.
+      expect(t.width).toBeCloseTo(15, 5);
+      expect(t.width).toBeLessThan(o.width);
+    }
+    // Other styles keep Hershey's c.
+    expect(layoutText('c', { font: 'sans', size }).lines).toHaveLength(1);
+  });
 });
 
 describe('blackletter for a parallel pen', () => {
