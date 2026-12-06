@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import {
+  calibrationSheet,
   createStep,
+  type CalibrationPaper,
   defaultSliceSettings,
   type SliceSettings,
   defaultDitherSettings,
@@ -202,6 +204,11 @@ type State = {
   canRedo: boolean;
 
   openFile(source: Source): Promise<void>;
+  /**
+   * Opens the calibration sheet for A4 or Letter, set up to plot at 100% on that paper (the
+   * transforms are turned off, as they'd change its size).
+   */
+  openCalibrationSheet(paper: CalibrationPaper): Promise<void>;
   setLayerMode(mode: LayerMode): Promise<void>;
   /** The artwork file changed on disk: import it again, keeping every setting. */
   reloadSource(bytes: Uint8Array): Promise<void>;
@@ -655,6 +662,31 @@ export const useStore = create<State>()((set, get) => ({
     } catch (e) {
       set({ loading: false, error: e instanceof Error ? e.message : String(e) });
     }
+  },
+
+  async openCalibrationSheet(paper) {
+    const label = paper === 'a4' ? 'A4' : 'Letter';
+    // Its sections are layers, plotted in turn: use the file's layers.
+    set({ layerMode: 'auto' });
+    await get().openFile({
+      name: `Plotka calibration sheet (${label}).svg`,
+      bytes: new TextEncoder().encode(calibrationSheet(paper)),
+    });
+    if (get().error) return;
+    set((s) => ({
+      page: {
+        ...s.page,
+        paper,
+        orientation: 'portrait',
+        fit: 'original',
+        align: 'file',
+        scale: 100,
+        rotation: 0,
+        offsetX: 0,
+        offsetY: 0,
+      },
+      pipeline: s.pipeline.map((st) => (st.enabled ? { ...st, enabled: false } : st)),
+    }));
   },
 
   async reloadSource(bytes) {

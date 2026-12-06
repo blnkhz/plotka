@@ -231,3 +231,23 @@ test('plot log: a finished plot is logged with a note, and opens with its settin
   await expect(page.getByText('Plots you make are listed here', { exact: false })).toBeVisible();
   await app.close();
 });
+
+test('the calibration sheet opens at 100% on its paper', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.locator('#root > div').waitFor();
+  await page.getByRole('tab', { name: 'Machine' }).click();
+  await page.getByRole('button', { name: 'Open Letter' }).click();
+  await expect(page.getByText(/\d+ paths · draw/)).toBeVisible();
+  if (shots) await page.screenshot({ path: join(shots, 'calibration-sheet.png') });
+  await page.getByRole('tab', { name: 'Page' }).click();
+  await expect(page.getByLabel('Paper', { exact: true })).toHaveValue('letter');
+  await expect(page.getByLabel('As in file')).toBeChecked();
+  // A4 too.
+  await page.getByRole('tab', { name: 'Machine' }).click();
+  await page.getByRole('button', { name: 'Open A4' }).click();
+  await page.getByRole('tab', { name: 'Page' }).click();
+  await expect(page.getByLabel('Paper', { exact: true })).toHaveValue('a4');
+  await app.close();
+});

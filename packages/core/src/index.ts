@@ -32,6 +32,7 @@ export * from './optimize/clean';
 export * from './pipeline/resume';
 export * from './export/export';
 export * from './text/text';
+export * from './calibration';
 export { routeStrokes } from './text/route';
 export { threadGlyph, threadOutlineGlyph, THREAD_CAP, THREAD_OUTLINE_WIDTH } from './text/thread';
 export { gothicGlyph, GOTHIC_CAP, GOTHIC_CHARS, GOTHIC_NIB_WIDTH } from './text/thread-gothic';

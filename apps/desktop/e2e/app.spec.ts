@@ -284,6 +284,17 @@ test('splash screen: start from it, open a recent file, turn it off', async () =
   await expect(page.getByText('motif.svg', { exact: true })).toBeVisible();
   await app.close();
 
+  // The calibration sheet opens on its paper, with the Machine tab showing to connect.
+  app = await launch(env);
+  page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  if (shots) await splash(page).screenshot({ path: join(shots, 'splash-calibration.png') });
+  await splash(page).getByRole('button', { name: 'Letter', exact: true }).click();
+  await expect(splash(page)).toHaveCount(0);
+  await expect(page.getByText('Plotka calibration sheet (Letter).svg')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open Letter' })).toBeVisible();
+  await app.close();
+
   // + Text starts a text layer; then turn the splash off for next time.
   app = await launch(env);
   page = await app.firstWindow();

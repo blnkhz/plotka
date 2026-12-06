@@ -161,6 +161,29 @@
 .recent li {
   border-bottom: 1px solid var(--border);
 }
+.calibration {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.calibration button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.calibration button:hover {
+  color: var(--accent);
+}
 .recent button {
   width: 100%;
   display: flex;
