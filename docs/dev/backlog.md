@@ -21,24 +21,17 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
 
 ## Website (plotka.app)
 
-The site's source is in `~/dev/plotka-site` (Astro, not under git; how it's deployed isn't
-written down yet). Noted 2026-12-05.
+The site's source is in `~/dev/plotka-site` (Astro, not under git). How it's deployed isn't
+written down yet.
 
-- **Wrong now**: the homepage and `public/llms.txt` say "Thirteen fills" and list zigzag.
-  Zigzag was folded into Lines before v0.6.0, so v0.6.0 has twelve: lines, crosshatch,
-  triangles, hexagons, waves, noise, flow, concentric, spiral, ripples, dots and stipple.
-- **With the next release** (everything merged since v0.6.0, PR #5 onwards):
-  - Fills: Motif rows makes thirteen. Tile and Tessellate gain Leave out; Tessellate also gains
-    rotation and size jitter.
-  - Text tab ("6 Hershey styles · 4 parallel-pen hands"): Thread, Thread outline and Thread
-    gothic outline (connected fonts); Weight, Noise and the thread weight bar; Fill letters; Repeat
-    with the transforms. The Hershey fonts page could show the Thread fonts too.
-  - Doodle: noise, and settings for each selected shape.
-  - Machines section: the calibration sheet is in the app now (Machine tab or the start screen,
-    A4 or Letter), not only in the repo.
-  - Version numbers: "v0.6.0", the download file names and sizes, and `softwareVersion` in the
-    structured data.
-  - `llms.txt`: the same changes in its "What it does" list.
+- **Updated for v0.7.0** (2026-12-06), not deployed yet: deploy once the v0.7.0 draft release
+  is published, since the homepage links to its download. The site now has thirteen fills with
+  Motif rows (zigzag is part of Lines), Leave out and jitter for the transforms, Doodle noise and
+  settings per shape, the Thread fonts, Fill letters and repeated text, and the calibration sheet
+  in the app. The AxiDraw and NextDraw pages, `llms.txt` and the version numbers are updated too.
+- The fonts page has a Thread section. Its samples come from the app's code: run
+  `npm run samples` in the site after the fonts change (the script is
+  `scripts/font-samples.ts`).
 
 ## Remaining spec stories (P2 and later)
 
