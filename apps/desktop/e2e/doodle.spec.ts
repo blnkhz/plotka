@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { shots, launch } from './helpers';
+import { shots, launch, readout } from './helpers';
 
 test('doodle, turn it into vectors, then tile it', async () => {
   const app = await launch();
@@ -68,8 +68,7 @@ test('doodle, turn it into vectors, then tile it', async () => {
   if (shots) await page.screenshot({ path: join(shots, 'tile.png') });
 
   // Leave out drops some tiles: less to draw.
-  const drawn = async () =>
-    Number((await page.getByText(/\d+ paths · draw/).textContent())!.match(/draw ([\d.]+)/)![1]);
+  const drawn = async () => Number((await readout(page)).match(/draw ([\d.]+)/)![1]);
   const all = await drawn();
   const leaveOut = page.getByRole('spinbutton', { name: 'Leave out', exact: true });
   await leaveOut.fill('50');
@@ -139,8 +138,7 @@ test('doodle with outlines kept: the Fill tab can still turn the outlines off', 
   await expect(page.getByLabel('Keep outlines')).toBeChecked();
   await page.getByRole('button', { name: 'Use drawing' }).click();
 
-  const draw = async () =>
-    (await page.getByText(/\d+ paths · draw/).textContent())!.match(/draw ([\d.]+ m?m)/)![1]!;
+  const draw = async () => (await readout(page)).match(/draw ([\d.]+ m?m)/)![1]!;
   await page.getByRole('tab', { name: 'Fill' }).click();
   const outlines = page.getByLabel('Draw outlines of filled shapes');
   await expect(outlines).toBeChecked();

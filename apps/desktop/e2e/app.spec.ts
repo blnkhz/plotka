@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { fixtures, shots, launch, dropFile } from './helpers';
+import { fixtures, shots, launch, dropFile, readout } from './helpers';
 
 test('help: topics, search, links between pages, and "?" buttons', async () => {
   const app = await launch();
@@ -88,8 +88,7 @@ test('export what will be plotted as SVG and toolpath JSON (PREVIEW-6)', async (
   await page.getByRole('tab', { name: 'Fill' }).click();
   await page.getByLabel('Fill type').selectOption('lines');
   await page.getByRole('tab', { name: 'Plot' }).click();
-  const count = async () =>
-    Number((await page.getByText(/\d+ paths · draw/).textContent())!.match(/(\d+) paths/)![1]);
+  const count = async () => Number((await readout(page)).match(/(\d+) paths/)![1]);
   await expect.poll(count).toBeGreaterThan(3);
   const paths = await count();
 

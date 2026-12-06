@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron as electron, type Page } from '@playwright/test';
+import { _electron as electron, expect, type Page } from '@playwright/test';
 
 /** Shared by the e2e specs: launching the app with a fresh data folder, and dropping files on it. */
 
@@ -93,4 +93,14 @@ export async function dropText(page: Page, name: string, content: string) {
     },
     { name, content },
   );
+}
+
+/**
+ * The toolbar's readout ("12 paths · draw 3.4 m · travel …"), once the plot is up to date: while
+ * a newer result is being computed the toolbar says "Updating…" and still shows the old numbers,
+ * so a value read then can belong to the settings before the last change.
+ */
+export async function readout(page: Page): Promise<string> {
+  await expect(page.getByRole('status').filter({ hasText: 'Updating…' })).toHaveCount(0);
+  return (await page.getByText(/\d+ paths · draw/).textContent())!;
 }

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { shots, launch, dropFile } from './helpers';
+import { shots, launch, dropFile, readout } from './helpers';
 
 test('connect the simulated plotter, jog, plot, pause, resume, finish', async () => {
   const data = mkdtempSync(join(tmpdir(), 'plotka-e2e-'));
@@ -67,7 +67,7 @@ test('per-layer speed changes the time estimate (MOTION-3)', async () => {
   await page.setViewportSize({ width: 1400, height: 900 });
   await dropFile(page, 'motif.svg');
   const seconds = async () => {
-    const t = (await page.getByText(/paths · draw/).textContent())!.split('≈')[1]!.trim();
+    const t = (await readout(page)).split('≈')[1]!.trim();
     const m = /(?:(\d+)m\s*)?(\d+)s/.exec(t)!;
     return Number(m[1] ?? 0) * 60 + Number(m[2]);
   };
