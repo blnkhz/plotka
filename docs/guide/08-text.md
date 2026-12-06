@@ -5,8 +5,9 @@ instead of an outline that has to be filled. The app has six such styles, from t
 Hershey fonts: **Sans**, **Sans bold**, **Serif**, **Serif italic**, **Script** and **Gothic**.
 **Thread (connected)** joins every letter of a line into one stroke, **Thread outline
 (connected)** draws the same letters as one outlined band, and **Thread gothic outline
-(connected)** is an outlined blackletter on the same thread (see below). Four more, **Blackletter**, **Blackletter ornate**, **Gothic** and **Rotunda** (each marked
-"parallel pen"), are drawn for a flat-nibbed pen (see below).
+(connected)** is an outlined blackletter on the same thread. Four more, **Blackletter**,
+**Blackletter ornate**, **Gothic** and **Rotunda** (each marked "parallel pen"), are drawn for a
+flat-nibbed pen. Both groups are described below.
 
 ## Adding text
 
@@ -14,7 +15,7 @@ Click **+ Add text** under the layers (it works with no file open too). A text l
 the top left of the margins and the Fill tab shows its settings:
 
 - **Text**: type it here; new lines start new lines.
-- **Style**: one of the twelve fonts.
+- **Style**: one of the thirteen fonts.
 - **Size**: the height of capital letters, in mm.
 - **Line spacing** and **Letter spacing**: room between lines (in % of the normal) and extra
   room between letters (in mm).
@@ -58,11 +59,8 @@ of its own:
   letters stand on it and stay where they are; counters that opened onto the baseline are
   closed by the bar. The line is still one outline.
 
-Every other style has **Noise** too: it moves the pen's lines about the same way, for
-hand-drawn lettering.
-
-Both Thread styles have the printable ASCII characters (as the Hershey styles do); others are
-drawn as "?".
+Thread and Thread outline have the printable ASCII characters (as the Hershey styles do);
+others are drawn as "?".
 
 **Thread gothic outline (connected)** is an outlined textura: the letters are drawn as if with
 a broad nib held at 40°, so stems are thick, joins and diagonals thin, and stems end in diamond
@@ -78,13 +76,16 @@ punctuation (`. , : ; ! ? ' " - ( ) / + = * % &`); others are drawn as "?".
 - **Noise**: as for Thread outline.
 - **Thread weight**: as for Thread outline.
 
+The other styles have **Noise** too: it moves the pen's lines about in the same way, for
+hand-drawn lettering.
+
 ## Filled letters and repeated text
 
 - **Fill letters** turns the letters into shapes and fills them like any filled artwork: the
   fill settings (**Type**, spacing, angle, **Draw outlines of filled shapes** and the rest, see
   [Fills](04-fills.md)) appear below the text settings, starting from your default fill.
-  Every font works. Thread outline's and Thread gothic's shapes are their outlines; every other font is thickened
-  into letters **Weight** wide (15% of the capital height by default) and can be roughened with
+  Every font works. Thread outline's and Thread gothic's shapes are their outlines; every other
+  font is thickened into letters **Weight** wide (15% of the capital height by default) and can be roughened with
   **Noise**, as for Thread outline. Counters (the inside of o, b, 8) stay open. The outlines
   are drawn by default; untick **Draw outlines of filled shapes** for fill only. The text stays
   editable: change the words, font or size and the fill follows.
@@ -133,8 +134,7 @@ drawn for, and set the same angle in the app. The plotter can't turn the pen, so
 text with Arrange: the strokes would rotate but the nib wouldn't. All four have the English
 letters, numbers and common punctuation; other characters are drawn as "?".
 
-The fonts cover the English letters, numbers and punctuation. Accented letters are drawn without
-their accents, and other characters as "?".
+In every style, accented letters are drawn without their accents.
 
 ## Text in SVG files
 

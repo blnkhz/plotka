@@ -1,7 +1,7 @@
 # Doodle
 
-Draw something by hand and turn it into clean vectors. Click **Add doodle…** at the top of the left
-panel. Each doodle is a layer of its own.
+Draw something by hand and turn it into clean vectors. Click **Add doodle…** at the top of the
+left panel. Each doodle is a layer of its own.
 
 ## Drawing
 
@@ -15,12 +15,13 @@ panel. Each doodle is a layer of its own.
 
 ## Basic shapes
 
-Under **Shapes**, pick an icon (**Rectangle**, **Ellipse**, **Triangle**, **Hexagon** or **Star**), then
-drag on the artboard to place it (hold ⇧ to keep it even), or click for a 30 mm one. The new shape
-is selected, so you can drag it where you want it or ⇧-click another shape to combine them.
+Under **Shapes**, pick an icon (**Rectangle**, **Ellipse**, **Triangle**, **Hexagon** or
+**Star**), then drag on the artboard to place it (hold ⇧ to keep it even), or click for a 30 mm
+one. The new shape is selected, so you can drag it where you want it or ⇧-click another shape to
+combine them.
 
-Placed shapes stay exact: **Style**, **Smoothing** and **Keep sharp corners** only change what you
-drew by hand. **Noise** roughens them too.
+Placed shapes stay exact: **Style**, **Smoothing** and **Keep sharp corners** only change what
+you drew by hand. **Noise** roughens them too.
 
 ## Combining shapes
 
@@ -44,8 +45,8 @@ as a whole.
 Your strokes are kept as drawn, so you can change these at any time. Each stroke and shape
 keeps its own settings: with shapes selected (**Select**, then click them), these change only
 those; with nothing selected, they change everything, and new strokes and shapes get them too.
-The line at the top of the section says which. Open strokes can't be selected, so they follow
-the everything settings.
+The line at the top of the section says which. Open strokes can't be selected, so they always
+follow the settings for the whole doodle.
 
 - **Style**: **Curves** fits smooth curves through your strokes; **Straight lines** turns them
   into straight segments with as few corners as possible.
@@ -80,7 +81,8 @@ The header shows how many strokes became how many curves or lines.
 - **Save SVG…** saves it as an SVG file to use elsewhere.
 - **Cancel** closes the pad. A new drawing stays there for the next time you open it.
 
-Doodles are saved in projects. Opening another drawing or SVG as a new project starts without them.
+Doodles are saved in projects. Opening another drawing or SVG as a new project starts without
+them.
 
 ## More than one doodle
 
@@ -88,7 +90,8 @@ Click **+ Add layer** in the **Layers** panel for an empty layer, then **Add doo
 it. Each doodle's layer can have its own fill, passes, color and pen speed, can be moved with
 **Arrange**, and can be hidden or left out of the plot.
 
-**Add doodle…** with a layer from a file or a text layer selected makes a new layer for the doodle.
+**Add doodle…** with a layer from a file or a text layer selected makes a new layer for the
+doodle.
 
 All artboards share their top-left corner, so doodles line up the way you draw them. Your other
 doodles show faintly on the artboard to draw against (untick **Show other doodles** to hide them).
@@ -96,7 +99,6 @@ doodles show faintly on the artboard to draw against (untick **Show other doodle
 ## Editing a doodle
 
 Select a doodle's layer and click **Edit doodle…** to reopen its strokes and settings. **Update
-layer** changes it and
-keeps its fill and other layer settings; **Cancel** leaves it as it was (on an empty layer too, so
-it drops what you drew). **✕** deletes the layer,
-and Undo (⌘Z) brings it back.
+layer** changes it and keeps its fill and other layer settings; **Cancel** leaves it as it was
+(on an empty layer too, so it drops what you drew). **✕** deletes the layer, and Undo (⌘Z)
+brings it back.

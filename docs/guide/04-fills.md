@@ -2,8 +2,8 @@
 
 A pen can't paint an area, so filled shapes are filled with lines or dots. Select a layer in the
 left panel, open the **Fill** tab and pick a **Type**. Layers with only filled shapes start with
-**Lines**; choose **None** to leave fills undrawn. Each layer has its own fill; **Use these settings on all
-layers** copies them (and the layer's speeds) to the others.
+**Lines**; choose **None** to leave fills undrawn. Each layer has its own fill; **Use these
+settings on all layers** copies them (and the layer's speeds) to the others.
 
 ## Fill types
 
@@ -67,7 +67,8 @@ layers** copies them (and the layer's speeds) to the others.
     row, so even a plain rectangle gets a stepped silhouette. At 100% an end can move in by
     almost half the row. 0% (the default) runs every row to the outline. With **Cut motifs at
     the outline**, rows whose end isn't pulled in still run right to the edge.
-  - **Seed** picks the sizes, shifts, accents and ragged ends. The same seed always gives the same rows.
+  - **Seed** picks the sizes, shifts, accents and ragged ends. The same seed always gives the
+    same rows.
   - Only motifs that fit whole are drawn, so each row ends on a whole arc and the outline comes
     out stepped. Tick **Cut motifs at the outline** to fill right up to the edge instead.
 
@@ -97,10 +98,10 @@ to them raises the spacing to a starting value (4, 3, 1 and 8 mm) if it's smalle
   center, the center of them all together, so the pattern runs on from shape to shape.
 - **Inset**: pulls the fill in from the outline, so it doesn't overrun a drawn outline.
 - **Spacing from fill color**: darker shapes get tighter spacing, lighter ones wider (up to 10×).
-  Very light shapes are left empty. Turns grayscale art into tones.
+  Very light shapes are left empty. Grayscale art comes out as tones.
 - **Keep pen down between lines**: joins neighboring lines end to end (a zigzag), or rings,
-  without lifting the pen, where the join stays inside the shape. Faster, and fewer pen lifts.
-  Turn it off for separate strokes, with the pen lifted after each line.
+  without lifting the pen, where the join stays inside the shape. It plots faster, with fewer
+  pen lifts. Turn it off for separate strokes, with the pen lifted after each line.
 - **Round the turns** (lines and crosshatch, with the pen kept down): turns from one line into
   the next with a curve instead of two sharp corners. The plotter doesn't have to slow down for
   the corners, and the ends of the fill look softer. Each turn is about one line spacing across

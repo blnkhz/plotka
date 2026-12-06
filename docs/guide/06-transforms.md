@@ -1,4 +1,4 @@
-# Transforms: Tile, Tessellate, Symmetry, Kaleidoscope and Fractal
+# Transforms: Tile, Tessellate, Symmetry, Kaleidoscope, Spiral repeat and Fractal
 
 Transforms repeat or rearrange the artwork before it goes on the page. Add them in the left
 panel under **Transforms** with **Add transform…**. Each one has a checkbox to turn it off, arrows
@@ -59,8 +59,8 @@ the edges meet like in a real kaleidoscope.
 **Adjust in preview** lets you do this by hand: the wedge is outlined in the preview with the
 artwork shown faintly in blue where it sits, dragging moves the artwork under the wedge, and
 scrolling (or pinching) zooms it. With **Squeeze it all in**, the outline is the rectangle that
-gets bent into each wedge. The pattern updates as you go.
-Press Esc or **Done** to go back to moving the view. Each drag is one step to undo. It works when
+gets bent into each wedge. The pattern updates as you go. Press Esc or **Done** to go back to
+moving the view. Each drag is one step to undo. It works when
 Kaleidoscope is the last transform in the list (anything after it would move the wedge).
 
 Lines that run exactly along a seam are drawn by both neighboring wedges; **Remove lines

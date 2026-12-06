@@ -77,7 +77,8 @@ motor steps per mm, top speeds, acceleration and pen-lift servo settings.
 - **Tested**: the AxiDraw V3/A3, confirmed on real hardware.
 - **Not yet tested**: the other AxiDraw models (V2/V3/SE A4, V3 XLX, V3/B6, MiniKit, SE/A2,
   SE/A1) and the Bantam Tools NextDraw 8511, 1117 and 2234. Their values come from the makers'
-  documentation. Plot a small test first (the [calibration sheet](#calibration-sheet) is ideal), and please report how it went so the profile can be marked tested.
+  documentation. Plot the [calibration sheet](#calibration-sheet) first, and please report how
+  it went so the profile can be marked tested.
 - **Your profiles**: **Duplicate to edit** makes your own copy of any profile, with fields for
   the travel, steps per mm, speeds, acceleration and servo. Changes are checked as you make them
   and saved for next time. **Delete** removes one of yours.

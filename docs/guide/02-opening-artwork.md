@@ -97,7 +97,7 @@ the **Image** window, with a live preview and these settings:
 
 The header shows how many marks there are and the size on paper. **Use image** opens the result
 like an SVG ("photo (dithered).svg"), so fills, transforms, passes and path optimizing all work
-on it; marks are plotted row by row, back and forth. **Edit image…** (under **Doodle…**) reopens
+on it; marks are plotted row by row, back and forth. **Edit image…** (under **Add doodle…**) reopens
 the picture with the same settings, and **Save SVG…** saves the marks as a file. The picture and
 its settings are saved in the project.
 
@@ -118,7 +118,7 @@ they'll be plotted, updated when you let go.
 
 Every mesh in the file is used, and big models are scaled to fit. A `.gltf` whose data is in
 separate files won't open: export it as `.glb`. **Use model** opens the lines like an SVG
-("teapot (sliced).svg"); **Edit 3D model…** (under **Doodle…**) reopens it with the same view
+("teapot (sliced).svg"); **Edit 3D model…** (under **Add doodle…**) reopens it with the same view
 and settings, which are saved in the project with the model.
 
 ## Auto-reload
