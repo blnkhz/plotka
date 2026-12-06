@@ -19,6 +19,27 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
   "Convert to shapes" button.
 - **Scatter for Tile and Tessellate**: done, see `docs/dev/plans/scatter.md`.
 
+## Website (plotka.app)
+
+The site's source is in `~/dev/plotka-site` (Astro, not under git; how it's deployed isn't
+written down yet). Noted 2026-12-05.
+
+- **Wrong now**: the homepage and `public/llms.txt` say "Thirteen fills" and list zigzag.
+  Zigzag was folded into Lines before v0.6.0, so v0.6.0 has twelve: lines, crosshatch,
+  triangles, hexagons, waves, noise, flow, concentric, spiral, ripples, dots and stipple.
+- **With the next release** (everything merged since v0.6.0, PR #5 onwards):
+  - Fills: Motif rows makes thirteen. Tile and Tessellate gain Leave out; Tessellate also gains
+    rotation and size jitter.
+  - Text tab ("6 Hershey styles · 4 parallel-pen hands"): Thread, Thread outline and Thread
+    gothic outline (connected fonts); Weight, Noise and the thread weight bar; Fill letters; Repeat
+    with the transforms. The Hershey fonts page could show the Thread fonts too.
+  - Doodle: noise, and settings for each selected shape.
+  - Machines section: the calibration sheet is in the app now (Machine tab or the start screen,
+    A4 or Letter), not only in the repo.
+  - Version numbers: "v0.6.0", the download file names and sizes, and `softwareVersion` in the
+    structured data.
+  - `llms.txt`: the same changes in its "What it does" list.
+
 ## Remaining spec stories (P2 and later)
 
 - PROJ-3 pen library (name, color, tip width, preferred speed, pen heights)
