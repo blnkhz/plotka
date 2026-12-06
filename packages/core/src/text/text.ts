@@ -5,9 +5,16 @@ import { ornateGlyph } from './blackletter-ornate';
 import { PEN_GOTHIC_CAP_NIBS, PEN_GOTHIC_X_NIBS, penGothicGlyph } from './pen-gothic';
 import { ROTUNDA_CAP_NIBS, ROTUNDA_X_NIBS, rotundaGlyph } from './rotunda';
 import { HERSHEY_DATA } from './hershey-data';
-import { strokeOutline } from '../geometry/polygon';
+import { normalizeShape, strokeOutline, unionShapes, type Shape } from '../geometry/polygon';
 import { wobble } from '../geometry/wobble';
 import { THREAD_CAP, THREAD_OUTLINE_WIDTH, threadGlyph, threadOutlineGlyph } from './thread';
+import {
+  GOTHIC_CAP,
+  gothicGlyph,
+  gothicHairline,
+  gothicShape,
+  type GothicGlyph,
+} from './thread-gothic';
 
 /**
  * LATER-6: single-stroke text in the Hershey fonts, and gothic hands drawn for a parallel pen.
@@ -71,10 +78,11 @@ export type NibFont = keyof typeof NIB_FONTS;
  * Connected fonts: every glyph's first stroke runs along the baseline from (0, 0) to
  * (advance, 0), so a line of text is drawn as one stroke. Units: capitals `capHeight` tall.
  * With `outline`, a line of text is instead the outline of a band that wide along the glyphs'
- * lines (their loops opened, so it's one shape).
+ * lines (their loops opened, so it's one shape). With `gothic`, it's the outline of a broad nib
+ * swept along the letters (Thread gothic).
  */
 const CONNECTED_FONTS: Record<
-  'thread' | 'threadOutline',
+  'thread' | 'threadOutline' | 'threadGothic',
   {
     name: string;
     glyph: (ch: string) => StrokeGlyph | undefined;
@@ -82,6 +90,8 @@ const CONNECTED_FONTS: Record<
     lineHeight: number;
     /** Outline fonts: the glyph lines for a band `width` units wide, and the usual width. */
     outline?: { glyph: (ch: string, width: number) => StrokeGlyph | undefined; width: number };
+    /** Thread gothic: outlined, drawn with a broad nib. */
+    gothic?: true;
   }
 > = {
   thread: {
@@ -96,6 +106,13 @@ const CONNECTED_FONTS: Record<
     capHeight: THREAD_CAP,
     lineHeight: 12.5,
     outline: { glyph: threadOutlineGlyph, width: THREAD_OUTLINE_WIDTH },
+  },
+  threadGothic: {
+    name: 'Thread gothic outline (connected)',
+    glyph: (ch) => gothicGlyph(ch),
+    capHeight: GOTHIC_CAP,
+    lineHeight: 12.5,
+    gothic: true,
   },
 };
 export type ConnectedFont = keyof typeof CONNECTED_FONTS;
@@ -145,8 +162,10 @@ export type TextOptions = {
   align?: TextAlign;
   /** Outline fonts: the band's width, % of the capital height (6 by default). */
   outlineWeight?: number;
-  /** Outline fonts: how far smooth noise moves the band about, % of the capital height. */
+  /** How far smooth noise moves the letters about, % of the capital height. */
   outlineNoise?: number;
+  /** Outline fonts: a bar this thick (% of the capital height) under each line, from the baseline down. */
+  threadWeight?: number;
   /**
    * Also give the letters as closed shapes (`TextLayout.shapes`), to be filled. Thread
    * outline's are its outline; other fonts are thickened into a band `outlineWeight` % of the
@@ -208,6 +227,20 @@ function ringArea(ring: Vec2[]): number {
 
 /** The default outline weight, % of the capital height. */
 export const DEFAULT_OUTLINE_WEIGHT = 6;
+/** Thread gothic's default weight: the nib's width, % of the capital height. */
+export const DEFAULT_GOTHIC_WEIGHT = 14;
+
+/** Fonts drawn as outlines (Thread outline, Thread gothic): their weight sets the outline. */
+export const isOutlineFont = (font: string): boolean =>
+  isConnectedFont(font) && !!(CONNECTED_FONTS[font].outline || CONNECTED_FONTS[font].gothic);
+
+/** The weight a text has when it's not set, % of the capital height. */
+export const defaultWeight = (font: string): number =>
+  font === 'threadGothic'
+    ? DEFAULT_GOTHIC_WEIGHT
+    : isOutlineFont(font)
+      ? DEFAULT_OUTLINE_WEIGHT
+      : DEFAULT_SHAPE_WEIGHT;
 
 /** A font's units: where capitals start above the baseline, their height and line height. */
 type Metrics = { capTop: number; capHeight: number; lineHeight: number };
@@ -314,13 +347,19 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
   const lineH = m.lineHeight * s * (o.lineSpacing ?? 1);
   const rows = text.replace(/\r\n?/g, '\n').split('\n');
   const outline = isConnectedFont(o.font) ? CONNECTED_FONTS[o.font].outline : undefined;
-  // Outline fonts: the band's width in units, from the weight (% of the capital height).
+  const gothic = isConnectedFont(o.font) && !!CONNECTED_FONTS[o.font].gothic;
+  // Outline fonts: the band's (or nib's) width in units, from the weight (% of the capital
+  // height).
   const bandW =
-    (Math.min(Math.max(o.outlineWeight ?? DEFAULT_OUTLINE_WEIGHT, 1), 30) / 100) * m.capHeight;
+    (Math.min(Math.max(o.outlineWeight ?? defaultWeight(o.font), 1), 30) / 100) * m.capHeight;
+  const gothicFor = (c: number) =>
+    gothicGlyph(String.fromCharCode(c), bandW) ?? gothicGlyph('?', bandW)!;
   const glyphFor = (c: number) =>
-    outline
-      ? (outline.glyph(String.fromCharCode(c), bandW) ?? outline.glyph('?', bandW)!)
-      : glyph(o.font, c);
+    gothic
+      ? gothicFor(c)
+      : outline
+        ? (outline.glyph(String.fromCharCode(c), bandW) ?? outline.glyph('?', bandW)!)
+        : glyph(o.font, c);
   const measured = rows.map((row) => {
     const codes = [...row].map(codeOf);
     const chars = codes.map(glyphFor);
@@ -330,13 +369,74 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
   });
   const width = Math.max(0, ...measured.map((m) => m.width));
   const lines: Polyline[] = [];
+  const noise = Math.min(Math.max(o.outlineNoise ?? 0, 0), 30) / 100;
+  const cap = m.capHeight * s;
+  const roughen = (ls: Vec2[][]) => (noise > 0 ? wobble(ls, noise * cap, cap / 3, cap / 40) : ls);
+  // Outline fonts: the thread grown into a bar under the row, from the baseline down.
+  const barMm = (Math.min(Math.max(o.threadWeight ?? 0, 0), 30) / 100) * cap;
+  /** Adds the bar to a row's outline: the row's thread (`thread` mm thick) grown downwards. */
+  const withBar = (shape: Shape, x0: number, x1: number, base: number, thread: number): Shape => {
+    if (!(barMm > 0) || !(x1 > x0)) return shape;
+    // Over the thread's round ends, and from the thread's middle to barMm below its bottom.
+    const h = thread / 2;
+    const [ring] = roughen([
+      [
+        { x: x0 - h, y: base },
+        { x: x1 + h, y: base },
+        { x: x1 + h, y: base + h + barMm },
+        { x: x0 - h, y: base + h + barMm },
+        { x: x0 - h, y: base },
+      ],
+    ]);
+    return unionShapes(shape, normalizeShape([ring!.slice(0, -1)]));
+  };
   measured.forEach(({ chars, width: w }, r) => {
     let x = o.align === 'center' ? (width - w) / 2 : o.align === 'right' ? width - w : 0;
     // Capitals' top at the row's top (Hershey y −12 → 0).
     const top = r * lineH - m.capTop * s;
+    const start = x;
+    if (gothic) {
+      // The nib along the letters, and the fine pen along their ornaments and the thread, which
+      // runs along the baseline except under each letter.
+      const at = (gx: number) => (p: Vec2) => ({ x: gx + p.x * s, y: top + p.y * s });
+      let nib: Vec2[][] = [];
+      let hair: Vec2[][] = [];
+      let from = x;
+      const thread = (to: number) => {
+        if (to - from > 1e-9)
+          hair.push([
+            { x: from, y: top },
+            { x: to, y: top },
+          ]);
+      };
+      for (const g of chars as GothicGlyph[]) {
+        nib.push(...g.nib.map((l) => l.map(at(x))));
+        hair.push(...g.hair.map((l) => l.map(at(x))));
+        if (g.bare) {
+          thread(x + g.bare[0] * s);
+          from = Math.max(from, x + g.bare[1] * s);
+        }
+        x += g.advance * s + gap;
+      }
+      thread(x - gap);
+      nib = roughen(nib);
+      hair = roughen(hair);
+      const width = bandW * s;
+      const shape = withBar(
+        gothicShape(nib, hair, width),
+        start,
+        x - gap,
+        top,
+        gothicHairline(width),
+      );
+      for (const ring of shape) {
+        if (ringArea(ring) < 0 && -ringArea(ring) < (width * width) / 4) continue;
+        lines.push({ points: ring, closed: true });
+      }
+      return;
+    }
     if (outline) {
       // The outline of a band along every glyph's lines and the baseline under the row.
-      const start = x;
       let band: Vec2[][] = [];
       for (const g of chars) {
         for (const st of g.strokes)
@@ -348,11 +448,16 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
           { x: start, y: top },
           { x: x - gap, y: top },
         ]);
-      const noise = Math.min(Math.max(o.outlineNoise ?? 0, 0), 30) / 100;
-      const cap = m.capHeight * s;
-      if (noise > 0) band = wobble(band, noise * cap, cap / 3, cap / 40);
+      band = roughen(band);
       const width = bandW * s;
-      for (const ring of strokeOutline(band, width, Math.min(0.01, width * 0.02))) {
+      const shape = withBar(
+        strokeOutline(band, width, Math.min(0.01, width * 0.02)),
+        start,
+        x - gap,
+        top,
+        width,
+      );
+      for (const ring of shape) {
         // A pinhole left inside a small loop (the ring on an i at a heavy weight): too small to
         // draw, so the band is solid there.
         if (ringArea(ring) < 0 && -ringArea(ring) < width * width) continue;
@@ -390,14 +495,18 @@ export function layoutText(text: string, o: TextOptions): TextLayout {
     }
   });
   const height = rows.length ? (rows.length - 1) * lineH + o.size : 0;
+  // Pen-drawn fonts: noise moves the strokes themselves.
+  if (noise > 0 && !outline && !gothic) {
+    const moved = roughen(lines.map((l) => l.points));
+    lines.forEach((l, i) => (l.points = moved[i]!));
+  }
   if (!o.shapes) return { lines, width, height };
-  if (outline) return { lines, width, height, shapes: ringParts(lines.map((l) => l.points)) };
+  if (outline || gothic)
+    return { lines, width, height, shapes: ringParts(lines.map((l) => l.points)) };
   // A band along the lines: its outline is the letters' shape.
   const band = Math.min(Math.max(o.outlineWeight ?? DEFAULT_SHAPE_WEIGHT, 1), 30) / 100;
   const bandMm = band * o.size;
-  const noise = Math.min(Math.max(o.outlineNoise ?? 0, 0), 30) / 100;
-  let along = lines.map((l) => (l.closed ? [...l.points, l.points[0]!] : l.points));
-  if (noise > 0) along = wobble(along, noise * o.size, o.size / 3, o.size / 40);
+  const along = lines.map((l) => (l.closed ? [...l.points, l.points[0]!] : l.points));
   const rings = strokeOutline(along, bandMm, Math.min(0.01, bandMm * 0.02)).filter(
     // Pinholes the band almost closes are drawn solid.
     (r) => ringArea(r) > 0 || -ringArea(r) >= bandMm * bandMm,
@@ -415,6 +524,7 @@ export function textLayer(item: TextItem): Layer {
     align: item.align,
     outlineWeight: item.outlineWeight,
     outlineNoise: item.outlineNoise,
+    threadWeight: item.threadWeight,
     shapes: item.shapes,
   });
   const first = item.text.split('\n')[0]!.trim();

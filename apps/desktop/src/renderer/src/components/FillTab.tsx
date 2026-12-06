@@ -12,8 +12,8 @@ import {
   type NibFont,
   type TextItem,
   BLACKLETTER_NIB_ANGLE,
-  DEFAULT_OUTLINE_WEIGHT,
-  DEFAULT_SHAPE_WEIGHT,
+  defaultWeight as defaultWeightFor,
+  isOutlineFont,
   isConnectedFont,
   isNibFont,
   nibProportions,
@@ -937,8 +937,9 @@ function TextSection({
   const nib = useStore((s) => s.view.nib);
   const setView = useStore((s) => s.setView);
   const set = (patch: Partial<TextItem>) => updateText(item.id, patch);
-  const defaultWeight =
-    item.font === 'threadOutline' ? DEFAULT_OUTLINE_WEIGHT : DEFAULT_SHAPE_WEIGHT;
+  const defaultWeight = defaultWeightFor(item.font);
+  const outlined = isOutlineFont(item.font);
+  const gothic = item.font === 'threadGothic';
   const nibFont = isNibFont(item.font) ? item.font : null;
   const blackletter = nibFont !== null;
   const fromNib = blackletter && !!item.matchNib;
@@ -1046,7 +1047,7 @@ function TextSection({
           onChange={(letterSpacing) => set({ letterSpacing })}
         />
       </Row>
-      {(item.font === 'threadOutline' || item.shapes) && (
+      {(outlined || item.shapes) && (
         <>
           <Row label="Weight">
             <NumberField
@@ -1056,9 +1057,11 @@ function TextSection({
               step={0.5}
               suffix="%"
               title={
-                item.font === 'threadOutline'
-                  ? 'How wide the outlined band is, as a share of the capital height. Heavier letters need bigger text: the gaps in loops grow with the band.'
-                  : 'How thick the letters are, as a share of the capital height.'
+                gothic
+                  ? 'How wide the nib is, as a share of the capital height: thicker stems, and wider letters to make room for them.'
+                  : outlined
+                    ? 'How wide the outlined band is, as a share of the capital height. Heavier letters need bigger text: the gaps in loops grow with the band.'
+                    : 'How thick the letters are, as a share of the capital height.'
               }
               onChange={(outlineWeight) => set({ outlineWeight })}
             />
@@ -1066,19 +1069,35 @@ function TextSection({
               {Number((((item.outlineWeight ?? defaultWeight) * item.size) / 100).toFixed(2))} mm
             </span>
           </Row>
-          <Row label="Noise">
-            <NumberField
-              value={item.outlineNoise ?? 0}
-              min={0}
-              max={30}
-              step={1}
-              suffix="%"
-              title="Let the band wander, like hand-drawn lettering: how far it moves, as a share of the capital height. 0: clean lines."
-              onChange={(outlineNoise) => set({ outlineNoise })}
-            />
-          </Row>
+          {outlined && (
+            <Row label="Thread weight">
+              <NumberField
+                value={item.threadWeight ?? 0}
+                min={0}
+                max={30}
+                step={0.5}
+                suffix="%"
+                title="Grow the thread under the letters into a bar, downwards from the baseline: how thick, as a share of the capital height. 0: a thin thread."
+                onChange={(threadWeight) => set({ threadWeight })}
+              />
+              <span className={styles.muted}>
+                {Number((((item.threadWeight ?? 0) * item.size) / 100).toFixed(2))} mm
+              </span>
+            </Row>
+          )}
         </>
       )}
+      <Row label="Noise">
+        <NumberField
+          value={item.outlineNoise ?? 0}
+          min={0}
+          max={30}
+          step={1}
+          suffix="%"
+          title="Let the letters wander, like hand-drawn lettering: how far they move, as a share of the capital height. 0: clean lines."
+          onChange={(outlineNoise) => set({ outlineNoise })}
+        />
+      </Row>
       <Row label="Align">
         <Segmented
           value={item.align}
@@ -1122,13 +1141,15 @@ function TextSection({
       <p className={styles.muted}>
         {blackletter
           ? 'Every stroke is one pass of a flat nib: the thick stems, diamonds and hairlines come from the pen, not from outlines. Move it with ✥ Arrange, but don’t turn it: the nib stays at its angle.'
-          : item.font === 'threadOutline'
-            ? 'Outlined, connected lettering: each line of text is the outline of one band along the baseline and through every letter, with small gaps where a stroke would close a loop. Move, resize or turn it with ✥ Arrange.'
-            : isConnectedFont(item.font)
-              ? 'Connected lettering: the letters stand on one line along the baseline, so each line of text is drawn in one stroke. Move, resize or turn it with ✥ Arrange.'
-              : 'Single-stroke Hershey lettering: each letter is drawn once with the pen. Move, resize or turn it with ✥ Arrange.'}
+          : gothic
+            ? 'Outlined blackletter: each line of text is the outline of a broad nib drawn through the letters, with fine-pen hairlines and ornaments, all joined by a thread along the baseline. Move, resize or turn it with ✥ Arrange.'
+            : item.font === 'threadOutline'
+              ? 'Outlined, connected lettering: each line of text is the outline of one band along the baseline and through every letter, with small gaps where a stroke would close a loop. Move, resize or turn it with ✥ Arrange.'
+              : isConnectedFont(item.font)
+                ? 'Connected lettering: the letters stand on one line along the baseline, so each line of text is drawn in one stroke. Move, resize or turn it with ✥ Arrange.'
+                : 'Single-stroke Hershey lettering: each letter is drawn once with the pen. Move, resize or turn it with ✥ Arrange.'}
         {item.shapes &&
-          (item.font === 'threadOutline'
+          (outlined
             ? ' Filled: the outline is the shape, and the fill settings are below.'
             : ' Filled: the strokes are thickened by the weight into shapes, and the fill settings are below.')}
       </p>

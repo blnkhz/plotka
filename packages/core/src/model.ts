@@ -197,8 +197,13 @@ export type TextItem = {
   align: 'left' | 'center' | 'right';
   /** Outline fonts: the band's width, % of the capital height (6 by default). */
   outlineWeight?: number;
-  /** Outline fonts: how far smooth noise moves the band about, % of the capital height (0). */
+  /** How far smooth noise moves the letters about, % of the capital height (0). */
   outlineNoise?: number;
+  /**
+   * Outline fonts: a bar this thick (% of the capital height, 0 by default) under the line of
+   * text, the thread along the baseline grown downwards.
+   */
+  threadWeight?: number;
   /**
    * Fill letters: the letters become closed shapes the layer's fill fills (any font; all but
    * Thread outline thickened by `outlineWeight`, 15 % by default).
