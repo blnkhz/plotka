@@ -113,6 +113,22 @@ export function Splash({ onClose }: { onClose: () => void }) {
             </button>
           </div>
 
+          <p className={styles.calibration}>
+            New plotter? Plot the calibration sheet:
+            {(['a4', 'letter'] as const).map((paper) => (
+              <button
+                key={paper}
+                title={`Open the calibration sheet for ${paper === 'a4' ? 'A4' : 'Letter'} paper, at 100%, and go to the Machine tab to connect`}
+                onClick={then(() => {
+                  void useStore.getState().openCalibrationSheet(paper);
+                  useStore.getState().setTab('machine');
+                })}
+              >
+                {paper === 'a4' ? 'A4' : 'Letter'}
+              </button>
+            ))}
+          </p>
+
           {recent.length > 0 && (
             <div className={styles.recent}>
               <h2>Recent</h2>

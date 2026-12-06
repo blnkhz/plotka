@@ -6,7 +6,10 @@ fills, check the preview, and plot over USB.
 ## When the app opens
 
 A start screen shows an example plot and ways to begin: **Open…**, **Doodle…**, **+ Text**, or
-one of your recent files. Press Esc or click outside it to go straight to the app. Untick
+one of your recent files. With a new plotter, **Plot the calibration sheet: A4** (or
+**Letter**) opens a test page to check it with (see
+[Calibration sheet](09-machine.md#calibration-sheet)) and shows the Machine tab, ready to
+connect. Press Esc or click outside it to go straight to the app. Untick
 **Show at start** to skip it next time.
 
 ## The window

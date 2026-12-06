@@ -19,6 +19,7 @@ export function MachineTab() {
       <ConnectionSection />
       {connected && <ManualSection />}
       {connected && <PenHeightSection />}
+      <CalibrationSection />
       <ProfileSection />
     </>
   );
@@ -271,6 +272,33 @@ function PenHeightSection() {
         Moving a slider moves the pen there so you can see it. Up should clear the paper; down
         should just touch it.
       </p>
+    </Section>
+  );
+}
+
+/** Opens the calibration sheet, for A4 or Letter paper. */
+function CalibrationSection() {
+  const open = useStore((s) => s.openCalibrationSheet);
+  const [busy, setBusy] = useState(false);
+  const go = async (p: 'a4' | 'letter') => {
+    setBusy(true);
+    await open(p);
+    setBusy(false);
+  };
+  return (
+    <Section title="Calibration sheet" help="machine#calibration-sheet">
+      <p className={styles.muted}>
+        A test page at 100%: a 100 mm square and 80 mm circle to measure, backlash lines, corners,
+        small detail, pen lifts, line spacings for your pen, the fills and the lettering. It
+        replaces the open drawing.
+      </p>
+      <div className={styles.buttons}>
+        {(['a4', 'letter'] as const).map((p) => (
+          <button key={p} disabled={busy} onClick={() => void go(p)}>
+            Open {p === 'a4' ? 'A4' : 'Letter'}
+          </button>
+        ))}
+      </div>
     </Section>
   );
 }
