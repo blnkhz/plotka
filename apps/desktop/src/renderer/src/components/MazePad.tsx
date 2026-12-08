@@ -249,9 +249,9 @@ export function MazePad() {
                   <Row label="">
                     <button
                       onClick={() => takeLayer(fromLayer.id)}
-                      title="Take the layer's shapes again, after changing them"
+                      title="Update the maze to the layer's shapes as they are now, after you've changed them"
                     >
-                      Take the shapes again
+                      Refresh shape
                     </button>
                   </Row>
                 )}

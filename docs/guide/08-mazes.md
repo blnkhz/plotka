@@ -14,7 +14,7 @@ its own way in and out. With narrower corridors, the maze reaches through the ne
   **Width** and **Height** in mm. For a circle, make them equal.
 - **From a layer**: the maze fills the closed shapes of the layer you pick under **Layer**, such
   as a doodle or a layer of the open file. Text layers can't be used. The maze copies the shapes
-  as they are now, so if you change them later, click **Take the shapes again**. Holes stay
+  as they are now, so if you change them later, click **Refresh shape**. Holes stay
   holes, and each separate shape gets its own maze and its own way through. The maze sits where
   the shapes are, so hide the original layer or leave it out of the plot: its outline would
   close the maze's doors.
