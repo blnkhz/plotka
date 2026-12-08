@@ -3,6 +3,7 @@ import {
   createStep,
   defaultDitherSettings,
   defaultDoodleSettings,
+  defaultMazeSettings,
   defaultSliceSettings,
   defaultOptimizeSettings,
   defaultPageSetup,
@@ -57,9 +58,37 @@ const sample = (): ProjectData => ({
     {
       id: 'd1',
       name: 'Doodle 1',
-      strokes: [{ points: [{ x: 9, y: 9 }] }],
+      strokes: [
+        { points: [{ x: 9, y: 9 }] },
+        { points: [{ x: 1, y: 1 }], mirror: { center: { x: 100, y: 50 }, angle: 90 } },
+      ],
       settings: { ...defaultDoodleSettings(), fillClosed: true },
       size: { width: 200, height: 100 },
+    },
+  ],
+  mazes: [
+    {
+      id: 'm1',
+      name: 'Maze 1',
+      settings: { ...defaultMazeSettings(), grid: 'polar', shape: 'ellipse', solution: true },
+      size: { width: 90, height: 90 },
+      custom: null,
+    },
+    {
+      id: 'm2',
+      name: 'Maze 2',
+      settings: { ...defaultMazeSettings(), shape: 'custom', style: 'branching', start: 'center' },
+      size: { width: 150, height: 150 },
+      custom: {
+        name: 'Doodle 1',
+        shape: [
+          [
+            { x: 0, y: 0 },
+            { x: 40, y: 0 },
+            { x: 20, y: 30 },
+          ],
+        ],
+      },
     },
   ],
   doodle: {
@@ -333,6 +362,30 @@ describe('project files (PROJ-1)', () => {
     expect(parseProject(JSON.stringify(raw)).layerCopies).toEqual(sample().layerCopies);
     delete (raw as { layerCopies?: unknown }).layerCopies;
     expect(parseProject(JSON.stringify(raw)).layerCopies).toEqual([]);
+  });
+
+  it('leaves out damaged mazes, and falls back to defaults for unknown settings', () => {
+    const json = JSON.parse(serializeProject(sample()));
+    json.mazes = [
+      { id: 'ok', name: 'Maze 1', settings: { grid: 'pentagons', cell: -5, start: 'up' } },
+      // A custom maze whose shape is lost becomes a rectangle.
+      { id: 'lost', name: 'Maze 2', settings: { shape: 'custom' }, custom: { shape: [[1, 2]] } },
+      { id: 'bad id!', name: 'Maze 3' },
+      { name: 'No id' },
+      'nonsense',
+    ];
+    const mazes = parseProject(JSON.stringify(json)).mazes;
+    expect(mazes.map((m) => m.id)).toEqual(['ok', 'lost']);
+    expect(mazes[0]!.settings).toEqual({ ...defaultMazeSettings(), cell: 0.5 });
+    expect(mazes[0]!.size).toEqual({ width: 150, height: 150 });
+    expect(mazes[1]!.settings.shape).toBe('rectangle');
+    expect(mazes[1]!.custom).toBeNull();
+  });
+
+  it('opens files from before mazes with none', () => {
+    const json = JSON.parse(serializeProject(sample()));
+    delete json.mazes;
+    expect(parseProject(JSON.stringify(json)).mazes).toEqual([]);
   });
 
   it('leaves out damaged doodle layers', () => {

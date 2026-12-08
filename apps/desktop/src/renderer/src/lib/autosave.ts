@@ -20,6 +20,7 @@ const projectParts = (s: State) =>
     s.plotSkip,
     s.texts,
     s.doodles,
+    s.mazes,
     s.layerCopies,
     s.doodle.strokes,
     s.doodle.settings,

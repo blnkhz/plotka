@@ -3,6 +3,12 @@ import { useThemeKey } from '../lib/useThemeKey';
 import {
   isDoodleShape,
   MAX_DOODLE_NOISE,
+  addJoinedStroke,
+  MIRROR_SNAP,
+  mirrorShape,
+  mirrorStroke,
+  reflect,
+  type MirrorLine,
   itemSettings,
   withItemSettings,
   withoutItemSettings,
@@ -71,6 +77,25 @@ const OPS: { op: BooleanOp; label: string; title: string }[] = [
 const ERASE_RADIUS = 2;
 /** Grid spacing on the artboard, mm. */
 const GRID = 10;
+/** The mirror line's handles: drawn this big, and grabbed this close, px. */
+const HANDLE_RADIUS = 6;
+const HANDLE_REACH = 12;
+
+/** The mirror as last set: it stays the same the next time the pad opens. */
+let lastMirror = { on: false, angle: 90 };
+/** Join strokes that meet, as last set. */
+let lastJoin = true;
+
+/** Where the mirror line's two handles are: toward the artboard's edges, on the line. */
+function mirrorHandles(m: MirrorLine, size: { width: number; height: number }): Vec2[] {
+  const r = 0.42 * Math.min(size.width, size.height);
+  const a = (m.angle * Math.PI) / 180;
+  const d = { x: Math.cos(a) * r, y: Math.sin(a) * r };
+  return [
+    { x: m.center.x - d.x, y: m.center.y - d.y },
+    { x: m.center.x + d.x, y: m.center.y + d.y },
+  ];
+}
 
 /** Freehand drawing that turns into clean vectors (lines or Bézier curves). */
 export function DoodlePad() {
@@ -90,6 +115,17 @@ export function DoodlePad() {
   const [showRaw, setShowRaw] = useState(true);
   const [showOthers, setShowOthers] = useState(true);
   const [saved, setSaved] = useState<string | null>(null);
+  const [mirror, setMirrorState] = useState(lastMirror);
+  const setMirror = (patch: Partial<typeof mirror>) =>
+    setMirrorState((m) => (lastMirror = { ...m, ...patch }));
+  /** The mirror line through the middle of the artboard, when it's on. */
+  const mirrorLine: MirrorLine | null = mirror.on
+    ? { center: { x: size.width / 2, y: size.height / 2 }, angle: mirror.angle }
+    : null;
+  const [join, setJoinState] = useState(lastJoin);
+  const setJoin = (on: boolean) => setJoinState((lastJoin = on));
+  /** The mirror line's handle being dragged to turn it. */
+  const turning = useRef(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -266,18 +302,67 @@ export function DoodlePad() {
       ctx.lineWidth = Math.max(0.4, 1.5 * px);
       ctx.beginPath();
       polyline(ctx, live.current);
+      // The reflection, as it's drawn.
+      if (mirrorLine)
+        polyline(
+          ctx,
+          live.current.map((q) => reflect(q, mirrorLine)),
+        );
       ctx.stroke();
     }
     if (liveShape.current) {
       const { a, b } = liveShape.current;
       ctx.strokeStyle = '#111';
       ctx.lineWidth = Math.max(0.4, 1.5 * px);
+      const pts = primitiveStroke(shapeKind, a, b).points;
       ctx.beginPath();
-      polyline(ctx, primitiveStroke(shapeKind, a, b).points);
+      polyline(ctx, pts);
       ctx.closePath();
+      const twin = mirrorLine && mirrorShape(pts, mirrorLine);
+      if (twin) {
+        polyline(ctx, twin);
+        ctx.closePath();
+      }
       ctx.stroke();
     }
-  }, [shapeKind, processed, strokes, others, selected, settings, showRaw, showOthers, size]);
+    if (mirrorLine) {
+      const accent = css.getPropertyValue('--accent-text').trim() || '#2f6fde';
+      const a = (mirrorLine.angle * Math.PI) / 180;
+      const far = size.width + size.height;
+      const { center: c } = mirrorLine;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, size.width, size.height);
+      ctx.clip();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.5 * px;
+      ctx.setLineDash([8 * px, 6 * px]);
+      ctx.beginPath();
+      ctx.moveTo(c.x - Math.cos(a) * far, c.y - Math.sin(a) * far);
+      ctx.lineTo(c.x + Math.cos(a) * far, c.y + Math.sin(a) * far);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = accent;
+      for (const h of mirrorHandles(mirrorLine, size)) {
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, HANDLE_RADIUS * px, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // mirrorLine is made from these on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    shapeKind,
+    processed,
+    strokes,
+    others,
+    selected,
+    settings,
+    showRaw,
+    showOthers,
+    size,
+    mirror,
+  ]);
 
   const themeKey = useThemeKey();
   useEffect(draw, [draw, themeKey]);
@@ -356,10 +441,18 @@ export function DoodlePad() {
     const stroke = click
       ? primitiveStroke(shapeKind, { x: cx - half, y: cy - half }, { x: cx + half, y: cy + half })
       : primitiveStroke(shapeKind, a, b);
-    const next = [...strokes, stroke];
+    const twin = mirrorLine && mirrorShape(stroke.points, mirrorLine);
+    const next = twin
+      ? [
+          ...strokes,
+          { ...stroke, mirror: mirrorLine! },
+          { points: twin, exact: true, mirror: mirrorLine! },
+        ]
+      : [...strokes, stroke];
     setStrokes(next);
     setTool('select');
-    select(next, [next.length - 1]);
+    // Both selected, so they can be moved together or merged straight away.
+    select(next, twin ? [next.length - 2, next.length - 1] : [next.length - 1]);
   };
   const combine = (op: BooleanOp) => {
     const ids = [...selected].sort((a, b) => a - b);
@@ -426,6 +519,8 @@ export function DoodlePad() {
     gesture.current = false;
   };
   const closedCount = shapes.filter((sh) => sh?.length).length;
+  /** Whether anything was drawn with the mirror on (its noise can be mirrored). */
+  const hasMirrored = strokes.some((it) => itemStrokes(it).some((s) => s.mirror));
   const drawn = strokes.flatMap(itemStrokes);
   const strokeCount = drawn.filter((s) => !s.exact).length;
   const placedCount = drawn.length - strokeCount;
@@ -490,6 +585,25 @@ export function DoodlePad() {
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               activePointer.current = e.pointerId;
+              // A mirror handle: turn the line, whatever the tool.
+              if (mirrorLine) {
+                const r = canvasRef.current!.getBoundingClientRect();
+                const { scale } = artboardView(r.width, r.height, size);
+                const p = toMm(e);
+                if (
+                  mirrorHandles(mirrorLine, size).some(
+                    (h) => Math.hypot(h.x - p.x, h.y - p.y) * scale <= HANDLE_REACH,
+                  )
+                ) {
+                  turning.current = true;
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Moves over the canvas still turn it.
+                  }
+                  return;
+                }
+              }
               // Capture keeps the stroke going if the pointer leaves the canvas; it's a bonus,
               // not what decides whether a move belongs to the stroke.
               try {
@@ -517,6 +631,15 @@ export function DoodlePad() {
             }}
             onPointerMove={(e) => {
               if (activePointer.current !== e.pointerId) return;
+              if (turning.current && mirrorLine) {
+                const p = toMm(e);
+                const { center: c } = mirrorLine;
+                let angle = (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI;
+                // ⇧ snaps to 15° steps.
+                if (e.shiftKey) angle = Math.round(angle / 15) * 15;
+                setMirror({ angle: Math.round((((angle % 180) + 180) % 180) * 10) / 10 });
+                return;
+              }
               if (moving.current) {
                 const p = toMm(e);
                 moving.current.dx = p.x - moving.current.from.x;
@@ -551,6 +674,10 @@ export function DoodlePad() {
             onPointerUp={(e) => {
               if (activePointer.current !== e.pointerId) return;
               activePointer.current = null;
+              if (turning.current) {
+                turning.current = false;
+                return;
+              }
               if (moving.current) {
                 const { ids, dx, dy, pressed } = moving.current;
                 moving.current = null;
@@ -571,12 +698,23 @@ export function DoodlePad() {
               }
               const pts = live.current;
               live.current = null;
-              if (pts && pts.length > 1)
-                setStrokes([...useStore.getState().doodle.strokes, { points: pts }]);
-              else draw();
+              if (pts && pts.length > 1) {
+                // With the mirror on, the reflection too: joined to the stroke where they meet.
+                const added = mirrorLine ? mirrorStroke(pts, mirrorLine) : [pts];
+                // Each remembers its mirror line, so its noise can be mirrored too.
+                // Joined to open strokes they meet, as close as shapes close (3 mm with that off).
+                const gap = join ? settings.closeGap || MIRROR_SNAP : 0;
+                setStrokes(
+                  added.reduce(
+                    (items, points) => addJoinedStroke(items, points, gap, mirrorLine ?? undefined),
+                    useStore.getState().doodle.strokes,
+                  ),
+                );
+              } else draw();
             }}
             onPointerCancel={() => {
               activePointer.current = null;
+              turning.current = false;
               live.current = null;
               liveShape.current = null;
               moving.current = null;
@@ -614,6 +752,46 @@ export function DoodlePad() {
                 Clear
               </button>
             </div>
+            <div className={styles.toggles}>
+              <label
+                className={styles.check}
+                title="A stroke that starts or ends where an open stroke ends joins it, so an outline can be drawn in several strokes"
+              >
+                <input type="checkbox" checked={join} onChange={(e) => setJoin(e.target.checked)} />
+                Join strokes that meet
+              </label>
+              <label
+                className={styles.check}
+                title="Everything you draw is mirrored in a line through the middle; drag its handles to turn it"
+              >
+                <input
+                  type="checkbox"
+                  checked={mirror.on}
+                  onChange={(e) => setMirror({ on: e.target.checked })}
+                />
+                Mirror
+              </label>
+            </div>
+            {mirror.on && (
+              <>
+                <Row label="Angle">
+                  <NumberField
+                    value={mirror.angle}
+                    min={-360}
+                    max={360}
+                    step={15}
+                    digits={1}
+                    suffix="°"
+                    title="90° is upright, 0° level. Or drag a handle on the line (⇧ for 15° steps)."
+                    onChange={(angle) => setMirror({ angle: ((angle % 180) + 180) % 180 })}
+                  />
+                </Row>
+                <p className={styles.hint}>
+                  End a stroke on the line to join it to its reflection: both ends make a closed
+                  shape.
+                </p>
+              </>
+            )}
           </Section>
           <Section title="Shapes" help="doodle#combining-shapes">
             <div className={styles.shapePicker}>
@@ -711,6 +889,21 @@ export function DoodlePad() {
               />
               <span className={styles.muted}>{shown.noise ? `${shown.noise} mm` : 'off'}</span>
             </Row>
+            {shown.noise > 0 && (mirror.on || hasMirrored) && (
+              <Row label="">
+                <label
+                  className={`${styles.check} ${styles.indent}`}
+                  title="Mirrored strokes wobble as each other's reflections. Untick to let each side wobble its own way."
+                >
+                  <input
+                    type="checkbox"
+                    checked={shown.mirrorNoise}
+                    onChange={(e) => change({ mirrorNoise: e.target.checked })}
+                  />
+                  Mirror the noise
+                </label>
+              </Row>
+            )}
             <Row label="">
               <label className={styles.check} title="Don't round off sharp turns">
                 <input

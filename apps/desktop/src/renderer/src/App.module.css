@@ -114,6 +114,11 @@
 .doodle button span {
   font-size: 15px;
 }
+/* Doodle and maze, one above the other: two ways to make artwork in the app. */
+.makers {
+  display: grid;
+  gap: 8px;
+}
 .dropHint {
   position: fixed;
   inset: 8px;

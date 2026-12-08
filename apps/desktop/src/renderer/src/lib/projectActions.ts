@@ -49,6 +49,7 @@ export function currentProject(): ProjectData {
     profileId: s.profileId,
     pipeline: s.pipeline,
     doodles: s.doodles,
+    mazes: s.mazes,
     layerCopies: s.layerCopies,
     doodle: doodleDraft(s.doodle).length
       ? { strokes: doodleDraft(s.doodle), settings: s.doodle.settings, size: s.doodle.size }
@@ -86,6 +87,7 @@ type Snapshot = Pick<
   | 'profileId'
   | 'texts'
   | 'doodles'
+  | 'mazes'
   | 'layerCopies'
 > &
   Pick<ViewOptions, 'penWidth' | 'nib'>;
@@ -110,6 +112,7 @@ const snapshot = (s: State): Snapshot => ({
   nib: s.view.nib,
   texts: s.texts,
   doodles: s.doodles,
+  mazes: s.mazes,
   layerCopies: s.layerCopies,
 });
 
@@ -125,6 +128,7 @@ function changedKey(s: State, p: State): string {
   // Adding or deleting text is a step of its own, never merged with typing in it.
   if (s.texts !== p.texts) keys.push(s.texts.length !== p.texts.length ? 'textList' : 'texts');
   if (s.doodles !== p.doodles) keys.push('doodles');
+  if (s.mazes !== p.mazes) keys.push('mazes');
   if (s.layerCopies !== p.layerCopies) keys.push('layerCopies');
   if (s.profileId !== p.profileId) keys.push('profile');
   if (s.view.penWidth !== p.view.penWidth) keys.push('penWidth');
@@ -191,6 +195,7 @@ async function restore(target: Snapshot) {
       view: { ...cur.view, penWidth: target.penWidth, nib: target.nib },
       texts: target.texts,
       doodles: target.doodles,
+      mazes: target.mazes,
       layerCopies: target.layerCopies,
       doc: composeDoc({ ...cur, ...target }),
       dirty: true,
@@ -224,10 +229,12 @@ export async function redo() {
 export async function openArtwork(source: Source, { forget }: { forget: boolean }) {
   if (forget) await window.api.invoke('project:forget');
   await quietly(async () => {
-    // New artwork is a new project: no text or doodles from the last one.
+    // New artwork is a new project: no text, doodles or mazes from the last one.
     useStore.setState((s) => ({
       texts: [],
       doodles: [],
+      mazes: [],
+      maze: { ...s.maze, open: false, editing: null, custom: null },
       doodle: { ...s.doodle, editing: null, draft: [], strokes: [], past: [], future: [] },
     }));
     await useStore.getState().openFile(source);
@@ -270,6 +277,8 @@ export async function openProject(
         ...(d.doodle ?? { strokes: [] }),
       },
       doodles: d.doodles,
+      mazes: d.mazes,
+      maze: { ...s.maze, open: false, editing: null, custom: null },
       layerCopies: [],
       view: { ...s.view, penWidth: d.view.penWidth, nib: d.view.nib },
       image: d.image
@@ -283,7 +292,7 @@ export async function openProject(
     });
     if (d.source) await useStore.getState().openFile(d.source);
     else {
-      // Only doodles and text (or nothing).
+      // Only doodles, mazes and text (or nothing).
       const doc = composeDoc({ ...useStore.getState(), source: null });
       useStore.setState({ source: null, doc, selectedLayerId: doc?.layers[0]?.id ?? null });
     }
@@ -328,12 +337,13 @@ export function trackProject(): () => void {
       // Undo history. New artwork (a doodle, a dropped file) starts over; the layer changes
       // that come with any import (e.g. after a layer mode change) aren't steps of their own.
       if (!sameArtwork(s.source, p.source)) resetHistory();
-      // Text and doodle edits change the drawing too (their layers), but they're the user's own
-      // steps.
+      // Text, doodle and maze edits change the drawing too (their layers), but they're the
+      // user's own steps.
       else if (
         s.doc === p.doc ||
         s.texts !== p.texts ||
         s.doodles !== p.doodles ||
+        s.mazes !== p.mazes ||
         s.layerCopies !== p.layerCopies
       ) {
         const key = changedKey(s, p);
@@ -353,6 +363,7 @@ export function trackProject(): () => void {
         s.profileId !== p.profileId ||
         s.pipeline !== p.pipeline ||
         s.doodles !== p.doodles ||
+        s.mazes !== p.mazes ||
         s.layerCopies !== p.layerCopies ||
         doodleDraft(s.doodle) !== doodleDraft(p.doodle) ||
         // While a layer is on the pad, these are its; they're saved when it's updated.

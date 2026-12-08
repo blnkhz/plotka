@@ -19,7 +19,13 @@ import {
   nibTextSize,
   paperSize,
   withDoodles,
+  withMazes,
   withTexts,
+  defaultMazeSettings,
+  mazeExtent,
+  type MazeLayerItem,
+  type MazeSettings,
+  type Shape,
   type DoodleLayerItem,
   type DoodleSettings,
   type TextItem,
@@ -101,6 +107,18 @@ export type ImageState = {
   settings: DitherSettings;
 };
 
+/** The maze pad: the maze being made, which becomes layers when used. */
+export type MazeState = {
+  open: boolean;
+  /** The maze being changed (its id), or null when making a new one. */
+  editing: string | null;
+  settings: MazeSettings;
+  /** The basic shapes' box, mm. */
+  size: { width: number; height: number };
+  /** The shapes taken from a layer, for the custom shape. */
+  custom: { name: string; shape: Shape } | null;
+};
+
 /** A 3D model being sliced (3D slicer pad), kept so it can be edited again. */
 export type ModelState = {
   open: boolean;
@@ -130,6 +148,8 @@ type State = {
   texts: TextItem[];
   /** Doodles, each shown as a layer of `doc` (id `doodle-<id>`). */
   doodles: DoodleLayerItem[];
+  /** Mazes, each shown as layers of `doc`: `maze-<id>`, and `maze-<id>-solution` with Solution on. */
+  mazes: MazeLayerItem[];
   /** Duplicates of the artwork file's layers. Doodles and text are simply copied instead. */
   layerCopies: LayerCopy[];
   /** Duplicates a layer with its settings, right after it, and selects the new one. */
@@ -155,6 +175,7 @@ type State = {
   /** Transform steps (tile, ...), applied in order before the page setup. */
   pipeline: PipelineStep[];
   doodle: DoodleState;
+  maze: MazeState;
   image: ImageState;
   model: ModelState;
   /** Live plotter status from the main process. */
@@ -255,6 +276,17 @@ type State = {
   togglePlotLayer(id: string): void;
   /** Turns the pad's drawing into vectors: a new layer, or the one being edited. */
   applyDoodle(): void;
+  /** Opens the maze pad on a new maze, or on the maze `id` to change it. */
+  openMaze(id?: string): void;
+  closeMaze(): void;
+  setMaze(patch: Partial<MazeState>): void;
+  setMazeSettings(patch: Partial<MazeSettings>): void;
+  /** Turns the pad's maze into layers: new ones, or those of the maze being changed. */
+  applyMaze(): void;
+  /** Removes a maze (both its layers). */
+  removeMaze(id: string): void;
+  /** Takes a maze's solution layer away (the maze stays) or brings it back. */
+  setMazeSolution(id: string, on: boolean): void;
   setImage(patch: Partial<ImageState>): void;
   setImageSettings(patch: Partial<DitherSettings>): void;
   /** Opens the image pad's result (an SVG of pen marks) as the artwork. */
@@ -374,19 +406,23 @@ export const doodleSvg = (d: DoodleState) => doodleToSvg(d.strokes, d.settings, 
 export const doodleDraft = (d: DoodleState) => (d.editing ? d.draft : d.strokes);
 
 /**
- * The document: the artwork file's layers, then the doodles, then the text. With no file open
- * it's as big as the doodles' artboards (the paper, for text alone), or nothing if it's empty.
+ * The document: the artwork file's layers, then the doodles, the mazes, then the text. With no
+ * file open it's as big as the doodles' artboards and the mazes (the paper, for text alone), or
+ * nothing if it's empty.
  */
 export function composeDoc(s: {
   source: Source | null;
   doc: PlotDocument | null;
   doodles: DoodleLayerItem[];
+  mazes: MazeLayerItem[];
   texts: TextItem[];
   page: PageSetup;
   layerCopies: LayerCopy[];
   layerMode: LayerMode;
 }): PlotDocument | null {
-  const { source, doc, doodles, texts } = s;
+  const { source, doc, doodles, mazes, texts } = s;
+  const own = <T extends { layers: Layer[] }>(d: T) =>
+    withTexts(withMazes(withDoodles(d, doodles), mazes), texts);
   if (source && doc) {
     // Each duplicate comes right after its layer; one whose layer is gone goes with it.
     const layers = doc.layers
@@ -397,16 +433,17 @@ export function composeDoc(s: {
           .filter((c) => c.of === l.id && c.mode === s.layerMode)
           .map((c) => ({ ...l, id: `copy-${c.id}`, name: c.name, copyOf: l.id })),
       ]);
-    return withTexts(withDoodles({ ...doc, layers }, doodles), texts);
+    return own({ ...doc, layers });
   }
-  if (!doodles.length && !texts.length) return null;
-  const { width, height } = doodles.length
+  if (!doodles.length && !mazes.length && !texts.length) return null;
+  const boxes = [...doodles.map((d) => d.size), ...mazes.map(mazeExtent)];
+  const { width, height } = boxes.length
     ? {
-        width: Math.max(...doodles.map((d) => d.size.width)),
-        height: Math.max(...doodles.map((d) => d.size.height)),
+        width: Math.max(...boxes.map((b) => b.width)),
+        height: Math.max(...boxes.map((b) => b.height)),
       }
     : paperSize(s.page);
-  return withTexts(withDoodles({ width, height, layers: [], warnings: [] }, doodles), texts);
+  return own({ width, height, layers: [], warnings: [] });
 }
 
 /** The next free "<prefix> N". */
@@ -422,6 +459,16 @@ export const selectedDoodle = (s: {
   doodles: DoodleLayerItem[];
   selectedLayerId: string | null;
 }): DoodleLayerItem | undefined => s.doodles.find((d) => `doodle-${d.id}` === s.selectedLayerId);
+
+/** The maze the selected layer belongs to, if it's one of a maze's. */
+export const selectedMaze = (s: {
+  mazes: MazeLayerItem[];
+  doc: PlotDocument | null;
+  selectedLayerId: string | null;
+}): MazeLayerItem | undefined => {
+  const layer = s.doc?.layers.find((l) => l.id === s.selectedLayerId);
+  return layer?.maze && s.mazes.find((m) => m.id === layer.maze!.id);
+};
 
 /** "Sky copy", or the next free "Sky copy 2". */
 function copyName(name: string, names: string[]): string {
@@ -452,6 +499,7 @@ export const useStore = create<State>()((set, get) => ({
   adjustSpiralId: null,
   texts: [],
   doodles: [],
+  mazes: [],
   layerCopies: [],
   duplicateLayer(id) {
     set((s) => {
@@ -474,6 +522,14 @@ export const useStore = create<State>()((set, get) => ({
         const item = s.doodles.find((d) => d.id === layer.doodle)!;
         next.doodles = after(s.doodles, (d) => d === item, { ...item, id: copy, name });
         newLayer = `doodle-${copy}`;
+      } else if (layer.maze) {
+        const item = s.mazes.find((m) => m.id === layer.maze!.id)!;
+        const mazeName = copyName(
+          item.name,
+          s.mazes.map((m) => m.name),
+        );
+        next.mazes = after(s.mazes, (m) => m === item, { ...item, id: copy, name: mazeName });
+        newLayer = layer.maze.part === 'walls' ? `maze-${copy}` : `maze-${copy}-solution`;
       } else {
         const of = layer.copyOf ?? id;
         next.layerCopies = [...s.layerCopies, { id: copy, of, name, mode: s.layerMode }];
@@ -616,6 +672,13 @@ export const useStore = create<State>()((set, get) => ({
   help: { open: false, topic: 'getting-started', anchor: '' },
   image: { open: false, name: '', bytes: null, settings: defaultDitherSettings() },
   model: { open: false, name: '', bytes: null, settings: defaultSliceSettings(), camera: null },
+  maze: {
+    open: false,
+    editing: null,
+    settings: defaultMazeSettings(),
+    size: { width: 150, height: 150 },
+    custom: null,
+  },
   doodle: {
     open: false,
     editing: null,
@@ -635,13 +698,13 @@ export const useStore = create<State>()((set, get) => ({
         defaultFill: get().defaultFill,
       });
       set((s) => {
-        // Re-importing the same file (a layer mode switch) brings back that mode's edits. Text
-        // and doodle layers are the same in every mode, so their edits stay.
+        // Re-importing the same file (a layer mode switch) brings back that mode's edits. Text,
+        // doodle and maze layers are the same in every mode, so their edits stay.
         const same = s.source === source;
         const layerCopies = same ? s.layerCopies : [];
         const doc = composeDoc({ ...s, source, doc: imported, layerCopies })!;
         const ownEdits = Object.fromEntries(
-          Object.entries(s.layerOverrides).filter(([id]) => /^(text|doodle)-/.test(id)),
+          Object.entries(s.layerOverrides).filter(([id]) => /^(text|doodle|maze)-/.test(id)),
         );
         const layerOverrides = {
           ...((same && s.overridesByMode[s.layerMode]) || {}),
@@ -937,6 +1000,75 @@ export const useStore = create<State>()((set, get) => ({
       if (next[id]) delete next[id];
       else next[id] = true;
       return { plotSkip: next };
+    }),
+  openMaze: (id) =>
+    set((s) => {
+      const item = id ? s.mazes.find((m) => m.id === id) : undefined;
+      if (!item) return { maze: { ...s.maze, open: true, editing: null } };
+      const { settings, size, custom } = item;
+      return { maze: { open: true, editing: item.id, settings, size, custom } };
+    }),
+  closeMaze: () => set((s) => ({ maze: { ...s.maze, open: false } })),
+  setMaze: (patch) => set((s) => ({ maze: { ...s.maze, ...patch } })),
+  setMazeSettings: (patch) =>
+    set((s) => ({ maze: { ...s.maze, settings: { ...s.maze.settings, ...patch } } })),
+  applyMaze() {
+    set((s) => {
+      const { editing, settings, size, custom } = s.maze;
+      const old = s.mazes.find((m) => m.id === editing);
+      const item: MazeLayerItem = old
+        ? { ...old, settings, size, custom }
+        : {
+            id: newId(),
+            name: nextName(
+              'Maze',
+              s.mazes.map((m) => m.name),
+            ),
+            settings,
+            size,
+            custom,
+          };
+      const mazes = old ? s.mazes.map((m) => (m === old ? item : m)) : [...s.mazes, item];
+      const doc = composeDoc({ ...s, mazes })!;
+      const keep = old && doc.layers.some((l) => l.id === s.selectedLayerId);
+      return {
+        mazes,
+        doc,
+        selectedLayerId: keep ? s.selectedLayerId : `maze-${item.id}`,
+        // A new maze starts from the same settings, with another layout.
+        maze: {
+          ...s.maze,
+          open: false,
+          editing: null,
+          ...(old ? {} : { settings: { ...settings, seed: settings.seed + 1 } }),
+        },
+        ...(old ? {} : { fitRequest: s.fitRequest + 1 }),
+      };
+    });
+  },
+  removeMaze: (id) =>
+    set((s) => {
+      const mazes = s.mazes.filter((m) => m.id !== id);
+      const doc = composeDoc({ ...s, mazes });
+      const gone = [`maze-${id}`, `maze-${id}-solution`].includes(s.selectedLayerId ?? '');
+      return {
+        mazes,
+        doc,
+        selectedLayerId: gone ? (doc?.layers[0]?.id ?? null) : s.selectedLayerId,
+      };
+    }),
+  setMazeSolution: (id, on) =>
+    set((s) => {
+      const mazes = s.mazes.map((m) =>
+        m.id === id ? { ...m, settings: { ...m.settings, solution: on } } : m,
+      );
+      const doc = composeDoc({ ...s, mazes });
+      const gone = !doc?.layers.some((l) => l.id === s.selectedLayerId);
+      return {
+        mazes,
+        doc,
+        selectedLayerId: gone ? `maze-${id}` : s.selectedLayerId,
+      };
     }),
   setImage: (patch) => set((s) => ({ image: { ...s.image, ...patch } })),
   setImageSettings: (patch) =>

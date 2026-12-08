@@ -19,8 +19,9 @@ been tried on a real Windows PC yet: [testers wanted](#install).
 
 - Open SVGs from Illustrator, Inkscape, Figma, Affinity Designer and code, or draw a doodle and
   turn it into clean curves or straight lines. Place rectangles, ellipses, triangles, hexagons
-  and stars, and merge, cut or intersect shapes. Noise makes the lines wander like a shaky hand,
-  and each shape can have its own smoothing, noise and fill
+  and stars, and merge, cut or intersect shapes. Draw an outline in several strokes, or draw
+  half of it with Mirror on and get the whole shape. Noise makes the lines wander like a shaky
+  hand, and each shape can have its own smoothing, noise and fill
 
   ![Doodle pad: a circle with a star cut out of it, a house merged from a square and a triangle, and two hand-drawn lines, with the shape buttons and vector settings](docs/screenshots/doodle.png)
 
@@ -28,6 +29,12 @@ been tried on a real Windows PC yet: [testers wanted](#install).
   on the page; rename or duplicate them
 
   ![Three doodle layers on one page: a blue circle in lines, a pink star in ripples and a green hexagon in crosshatch, next to the Layers panel](docs/screenshots/layers.png)
+
+- Mazes in a rectangle, circle or other basic shape, or inside the closed shapes of a doodle or
+  an SVG, built from square, hexagonal, triangular or ring-shaped cells. The solution can go on a
+  layer of its own, so you can plot it in another color or leave it out
+
+  ![Maze pad: a round labyrinth with its solution in red](docs/screenshots/maze.png)
 
 - Pictures (PNG, JPEG, WebP...) become pen marks: ordered or diffusion dithering, or halftone,
   with circles, squares, dots, lines, × or +

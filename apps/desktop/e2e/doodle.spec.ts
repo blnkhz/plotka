@@ -407,3 +407,97 @@ test('doodle: vector settings change only the selected shapes, or all of them', 
   await shown('1 mm');
   await app.close();
 });
+
+test('doodle: mirror, with half a shape against the line becoming a closed shape', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.locator('#root > div').waitFor();
+  await page.getByRole('button', { name: 'Add doodle…' }).click();
+  await page.getByLabel('Mirror', { exact: true }).check();
+  await expect(page.getByRole('spinbutton', { name: 'Angle' })).toHaveValue('90');
+  const canvas = page.getByTestId('doodle-canvas');
+  const box = (await canvas.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+
+  // Half an oval on the left, from the line at the top round to the line at the bottom.
+  await page.mouse.move(cx - 1, cy - 100);
+  await page.mouse.down();
+  for (let i = 1; i <= 60; i++) {
+    const t = (i / 60) * Math.PI;
+    await page.mouse.move(cx - 1 - 120 * Math.sin(t), cy - 100 * Math.cos(t));
+  }
+  await page.mouse.up();
+  // One stroke: it and its reflection joined into one closed shape.
+  await expect(page.getByText(/^1 stroke → \d+ curves$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Select' }).click();
+  await page.mouse.click(cx + 60, cy + 20);
+  await expect(
+    page.getByText('1 shape selected. Drag to move it; ⇧-click to add more.'),
+  ).toBeVisible();
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-mirror.png') });
+
+  // A stroke away from the line gets a reflection of its own: two more strokes.
+  await page.getByRole('button', { name: 'Draw', exact: true }).click();
+  await page.mouse.move(cx - 150, cy - 150);
+  await page.mouse.down();
+  await page.mouse.move(cx - 100, cy - 120, { steps: 10 });
+  await page.mouse.up();
+  await expect(page.getByText(/^3 strokes → \d+ curves$/)).toBeVisible();
+
+  // Noise is mirrored too, unless that's unticked.
+  await expect(page.getByLabel('Mirror the noise')).toBeHidden();
+  await page.getByLabel('Noise').fill('3');
+  await expect(page.getByLabel('Mirror the noise')).toBeChecked();
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-mirror-noise.png') });
+  await page.getByLabel('Mirror the noise').uncheck();
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-mirror-noise-off.png') });
+
+  // Turn the line: level.
+  const angle = page.getByRole('spinbutton', { name: 'Angle' });
+  await angle.fill('0');
+  await angle.press('Enter');
+  await expect(angle).toHaveValue('0');
+  await app.close();
+});
+
+test('doodle: an outline drawn in several strokes joins up into a closed shape', async () => {
+  const app = await launch();
+  const page = await app.firstWindow();
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.locator('#root > div').waitFor();
+  await page.getByRole('button', { name: 'Add doodle…' }).click();
+  await expect(page.getByLabel('Join strokes that meet')).toBeChecked();
+  const canvas = page.getByTestId('doodle-canvas');
+  const box = (await canvas.boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const line = async (a: [number, number], b: [number, number]) => {
+    await page.mouse.move(cx + a[0], cy + a[1]);
+    await page.mouse.down();
+    await page.mouse.move(cx + b[0], cy + b[1], { steps: 20 });
+    await page.mouse.up();
+  };
+
+  // A square, one side at a time, the last side drawn backwards.
+  await line([-100, -100], [100, -100]);
+  await line([100, -100], [100, 100]);
+  await line([100, 100], [-100, 100]);
+  await expect(page.getByText(/^1 stroke → \d+ curves$/)).toBeVisible();
+  await line([-100, -98], [-100, 98]);
+  await expect(page.getByText(/^1 stroke → \d+ curves$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Select' }).click();
+  await page.mouse.click(cx, cy);
+  await expect(
+    page.getByText('1 shape selected. Drag to move it; ⇧-click to add more.'),
+  ).toBeVisible();
+  if (shots) await page.screenshot({ path: join(shots, 'doodle-join.png') });
+
+  // With joining off, a stroke from the corner stays a stroke of its own; Undo splits it off.
+  await page.getByRole('button', { name: 'Draw', exact: true }).click();
+  await page.getByLabel('Join strokes that meet').uncheck();
+  await line([100, 100], [200, 200]);
+  await expect(page.getByText(/^2 strokes → \d+ curves$/)).toBeVisible();
+  await app.close();
+});

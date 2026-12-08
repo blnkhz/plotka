@@ -14,6 +14,11 @@ import {
   defaultPassSettings,
   SUPPORTED_FILL_TYPES,
   type DoodleLayerItem,
+  defaultMazeSettings,
+  MAZE_GRIDS,
+  MAZE_SHAPES,
+  MAZE_STYLES,
+  type MazeLayerItem,
   type DoodleSettings,
   type BooleanOp,
   type DoodleItem,
@@ -58,6 +63,8 @@ export type ProjectData = {
   pipeline: PipelineStep[];
   /** Doodles, each a layer of the drawing. */
   doodles: DoodleLayerItem[];
+  /** Mazes, each one or two layers of the drawing. */
+  mazes: MazeLayerItem[];
   /** Duplicates of the artwork file's layers. */
   layerCopies: LayerCopy[];
   /** A new drawing left on the doodle pad, not used yet. */
@@ -132,6 +139,7 @@ export function serializeProject(d: ProjectData, now = new Date()): string {
       profileId: d.profileId,
       pipeline: d.pipeline,
       doodles: d.doodles,
+      mazes: d.mazes,
       layerCopies: d.layerCopies,
       doodle: d.doodle,
       plotSkip: d.plotSkip,
@@ -353,10 +361,17 @@ function parseStrokes(v: unknown, depth = 0): DoodleItem[] {
         .map((p) => ({ x: p['x'] as number, y: p['y'] as number }));
       if (!points.length) return null;
       const own = parseItemSettings(s['settings']);
+      const m = s['mirror'];
+      const c = isObj(m) ? m['center'] : undefined;
+      const mirror =
+        isObj(m) && isObj(c) && isNum(c['x']) && isNum(c['y']) && isNum(m['angle'])
+          ? { center: { x: c['x'], y: c['y'] }, angle: m['angle'] }
+          : undefined;
       return {
         points,
         ...(s['exact'] === true ? { exact: true } : {}),
         ...(own ? { settings: own } : {}),
+        ...(mirror ? { mirror } : {}),
       };
     })
     .filter((s): s is DoodleItem => !!s);
@@ -457,6 +472,7 @@ export function parseProject(text: string): ProjectData {
     ...art,
     layerMode,
     layerCopies: parseLayerCopies(raw['layerCopies']),
+    mazes: parseMazes(raw['mazes']),
     page,
     optimize: mergeDefaults(defaultOptimizeSettings(), raw['optimize']),
     profileId: typeof raw['profileId'] === 'string' ? raw['profileId'] : '',
@@ -502,6 +518,52 @@ function parseDoodles(v: unknown): DoodleLayerItem[] {
       settings: mergeDefaults(defaultDoodleSettings(), d['settings']),
       size: mergeDefaults({ width: 150, height: 150 }, d['size']),
     });
+  }
+  return out;
+}
+
+/** Most points kept in a maze's custom shape (a damaged or hostile file can't make it huge). */
+const MAX_MAZE_POINTS = 200_000;
+
+/** Mazes; anything damaged is dropped, unknown settings fall back to the defaults. */
+function parseMazes(v: unknown): MazeLayerItem[] {
+  if (!Array.isArray(v)) return [];
+  const out: MazeLayerItem[] = [];
+  const oneOf = <T extends string>(list: readonly T[], x: T, d: T): T => (list.includes(x) ? x : d);
+  for (const m of v) {
+    if (!isObj(m) || typeof m['id'] !== 'string' || typeof m['name'] !== 'string') continue;
+    if (!/^[\w-]{1,40}$/.test(m['id']) || out.some((o) => o.id === m['id'])) continue;
+    const d = defaultMazeSettings();
+    const settings = mergeDefaults(d, m['settings']);
+    settings.shape = oneOf(MAZE_SHAPES, settings.shape, d.shape);
+    settings.grid = oneOf(MAZE_GRIDS, settings.grid, d.grid);
+    settings.style = oneOf(MAZE_STYLES, settings.style, d.style);
+    if (settings.start !== 'edge' && settings.start !== 'center') settings.start = d.start;
+    settings.cell = Math.min(500, Math.max(0.5, settings.cell));
+    const size = mergeDefaults({ width: 150, height: 150 }, m['size']);
+    size.width = Math.min(10000, Math.max(1, size.width));
+    size.height = Math.min(10000, Math.max(1, size.height));
+    let custom: MazeLayerItem['custom'] = null;
+    const c = m['custom'];
+    if (isObj(c) && Array.isArray(c['shape'])) {
+      let budget = MAX_MAZE_POINTS;
+      const shape = c['shape']
+        .filter(Array.isArray)
+        .map((ring: unknown[]) =>
+          ring
+            .filter((p): p is Obj => isObj(p) && isNum(p['x']) && isNum(p['y']))
+            .map((p) => ({ x: p['x'] as number, y: p['y'] as number })),
+        )
+        .filter((ring) => ring.length >= 3 && (budget -= ring.length) >= 0);
+      if (shape.length)
+        custom = {
+          name: typeof c['name'] === 'string' ? c['name'].slice(0, 80) : 'Shape',
+          shape,
+        };
+    }
+    // A custom maze whose shape is lost becomes a rectangle rather than disappearing.
+    if (settings.shape === 'custom' && !custom) settings.shape = 'rectangle';
+    out.push({ id: m['id'], name: m['name'].slice(0, 80), settings, size, custom });
   }
   return out;
 }
