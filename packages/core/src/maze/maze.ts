@@ -820,6 +820,13 @@ export function generateMaze(
   });
   const wallIndex = new WallIndex(pieces, Math.max(cell, 1));
 
+  // The rings a door can go in: outer edges that face the real outside, not a hole's edge or an
+  // island inside a hole (a door there would lead into a closed space).
+  const facesOutside = shape.map(
+    (r, i) =>
+      signedArea(r) > 0 && !shape.some((o, j) => j !== i && new ShapeTester([o]).contains(r[0]!)),
+  );
+
   for (const list of mazes) {
     // Distances along the tree, and the way back toward where they were measured from.
     const walk = (from: number) => {
@@ -844,7 +851,7 @@ export function generateMaze(
     const doors = new Map<number, NonNullable<ReturnType<OutlineIndex['nearest']>>>();
     for (const c of list) {
       const q = index.nearest(centroid[c]!, cell * 1.2);
-      if (!q) continue;
+      if (!q || !facesOutside[q.ring]) continue;
       if (wallIndex.crosses(centroid[c]!, q.point)) continue;
       if (wallIndex.endNear(q.point, gapWidth / 2 + eps)) continue;
       // And outside the door is outside: not another part of the shape just across the line.

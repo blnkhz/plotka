@@ -174,6 +174,22 @@ describe('generateMaze', () => {
     for (const l of r.walls) for (const p of l.points) expect(inHole.contains(p)).toBe(false);
   });
 
+  it("puts the entrance and exit on the outer edge, never on a hole's edge", () => {
+    // A big hole close to the corridors: its edge is as near as the outside for many cells.
+    const hole = mazeShapeOutline('ellipse', { width: 80, height: 80 }).map((ring) =>
+      ring.map((p) => ({ x: p.x + 20, y: p.y + 20 })),
+    );
+    const ring = differenceShapes(mazeShapeOutline('ellipse', size), hole);
+    for (const grid of MAZE_GRIDS)
+      for (let seed = 1; seed <= 8; seed++) {
+        const r = generateMaze(ring, settings({ cell: 5, grid, seed }));
+        expect(r.solution).toHaveLength(1);
+        const p = r.solution[0]!.points;
+        for (const end of [p[0]!, p[p.length - 1]!])
+          expect(Math.hypot(end.x - 60, end.y - 60), `${grid}, seed ${seed}`).toBeGreaterThan(60);
+      }
+  });
+
   it('makes a maze in each separate part of a shape', () => {
     const two = normalizeShape([
       ...mazeShapeOutline('rectangle', { width: 50, height: 50 }),
