@@ -71,7 +71,12 @@ export function commitArrange(
 ): boolean {
   if (same(from, to)) return false;
   const { frames } = arrangeData(processed);
-  const moved = target !== null ? { [target]: to } : groupFrames(frames, from, to);
+  const moved =
+    target === null
+      ? groupFrames(frames, from, to)
+      : mazePartner(processed, target, frames)
+        ? groupFrames(mazePartner(processed, target, frames)!, from, to)
+        : { [target]: to };
   useStore.setState((s) => {
     const layerOverrides = { ...s.layerOverrides };
     for (const [id, f] of Object.entries(moved)) {
@@ -84,4 +89,21 @@ export function commitArrange(
     return { layerOverrides };
   });
   return true;
+}
+
+/**
+ * A maze's walls and solution move together, so the way through stays in its corridors: the
+ * target's frame and its partner's, or null if it has none.
+ */
+function mazePartner(
+  processed: Processed,
+  target: string,
+  frames: Record<string, Frame>,
+): Record<string, Frame> | null {
+  const maze = processed.placed.layers.find((l) => l.id === target)?.maze;
+  if (!maze) return null;
+  const partner = maze.part === 'walls' ? `maze-${maze.id}-solution` : `maze-${maze.id}`;
+  const a = frames[target];
+  const b = frames[partner];
+  return a && b ? { [target]: a, [partner]: b } : null;
 }

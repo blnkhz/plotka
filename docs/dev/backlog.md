@@ -14,6 +14,7 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
 
 ## Requested
 
+- **Maze generator** (asked 2026-12-08): done, see `docs/dev/plans/mazes.md`.
 - **Text as shapes** (asked 2026-12-04): done, see `docs/dev/plans/text-shapes.md`. Fill
   letters with any fill type, and repeat text with the transforms. Still open: a one-way
   "Convert to shapes" button.
@@ -24,11 +25,12 @@ Doodle…, and their output goes through the usual fills, transforms, optimisati
 The site's source is in `~/dev/plotka-site` (Astro, not under git). How it's deployed isn't
 written down yet.
 
-- **Updated for v0.7.0** (2026-12-06), not deployed yet: deploy once the v0.7.0 draft release
-  is published, since the homepage links to its download. The site now has thirteen fills with
-  Motif rows (zigzag is part of Lines), Leave out and jitter for the transforms, Doodle noise and
-  settings per shape, the Thread fonts, Fill letters and repeated text, and the calibration sheet
-  in the app. The AxiDraw and NextDraw pages, `llms.txt` and the version numbers are updated too.
+- **Updated for v0.7.1** (2026-12-06), not deployed yet. The release is published, so the
+  site can go live now. The homepage links to the v0.7.1 downloads. The site now has thirteen
+  fills with Motif rows (zigzag is part of Lines), Leave out and jitter for the transforms,
+  Doodle noise and settings per shape, the Thread fonts, Fill letters and repeated text, and the
+  calibration sheet in the app, with photos of a plotted sheet on the homepage and the AxiDraw
+  and NextDraw pages. `llms.txt` and the version numbers are updated too.
 - The fonts page has a Thread section. Its samples come from the app's code: run
   `npm run samples` in the site after the fonts change (the script is
   `scripts/font-samples.ts`).

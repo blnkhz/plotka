@@ -10,7 +10,7 @@ Fills are added after, so hatching lines up across copies.
 
 Text added in the app is left alone, unless its **Repeat with the transforms** is ticked: then
 it gets the same transforms on its own, around itself, at its size on the paper (see
-[Text](08-text.md#filled-letters-and-repeated-text)).
+[Text](09-text.md#filled-letters-and-repeated-text)).
 
 ## Tile
 

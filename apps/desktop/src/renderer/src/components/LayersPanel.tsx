@@ -78,7 +78,7 @@ export function LayersPanel() {
 
   return (
     <Section title="Layers" help="opening-artwork#layers">
-      {/* How a file is split into layers: doodles and text always have one each. */}
+      {/* How a file is split into layers: doodles, mazes and text always have their own. */}
       {hasFile && (
         <div className={styles.mode}>
           <Segmented
@@ -179,10 +179,13 @@ export function LayersPanel() {
               aria-label={`Remove ${l.name}`}
               onClick={(e) => {
                 e.stopPropagation();
-                // Text and doodles are deleted (Undo brings them back); other layers are hidden
-                // away.
+                // Text, doodles and mazes are deleted (Undo brings them back); other layers are
+                // hidden away. A maze's solution layer only turns its solution off.
                 if (l.text) useStore.getState().removeText(l.text.id);
                 else if (l.doodle) useStore.getState().removeDoodle(l.doodle);
+                else if (l.maze?.part === 'solution')
+                  useStore.getState().setMazeSolution(l.maze.id, false);
+                else if (l.maze) useStore.getState().removeMaze(l.maze.id);
                 else setLayer(l.id, { removed: true });
                 if (selected === l.id) selectLayer(layers.find((x) => x.id !== l.id)?.id ?? null);
               }}

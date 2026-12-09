@@ -9,6 +9,7 @@ import {
 } from '../geometry/polygon';
 import { bezierPoint, fitCubics, simplifyLines, type Cubic } from './fit';
 import { wobble } from '../geometry/wobble';
+import type { MirrorLine } from './mirror';
 
 /** A freehand stroke as drawn, in mm on the doodle artboard. */
 export type DoodleStroke = {
@@ -17,6 +18,8 @@ export type DoodleStroke = {
   exact?: boolean;
   /** This stroke's own settings, over the doodle's. */
   settings?: Partial<DoodleSettings>;
+  /** Drawn with the mirror on: the line it was mirrored in (for mirrored noise). */
+  mirror?: MirrorLine;
 };
 
 /**
@@ -61,6 +64,11 @@ export type DoodleSettings = {
    * the same noise that meet still meet, and fills follow their outlines.
    */
   noise: number;
+  /**
+   * Strokes drawn with the mirror on get noise that's mirrored too, so both sides stay each
+   * other's reflections. Off: each side wobbles its own way.
+   */
+  mirrorNoise: boolean;
 };
 
 /**
@@ -106,6 +114,7 @@ export const defaultDoodleSettings = (): DoodleSettings => ({
   fillClosed: false,
   keepOutlines: true,
   noise: 0,
+  mirrorNoise: true,
 });
 
 /** Largest doodle noise, mm. */
@@ -118,11 +127,11 @@ const NOISE_STEP = 0.5;
  * (bent curves aren't curves any more); the noise field is the same everywhere, so a path
  * gets the same bends wherever it's drawn from.
  */
-function roughen(p: DoodlePath, amount: number): DoodlePath {
+function roughen(p: DoodlePath, amount: number, mirror?: MirrorLine): DoodlePath {
   // Bumps a few times wider than they're tall, but never tiny.
   const scale = Math.max(6, amount * 4);
   const shake = (lines: Vec2[][]) =>
-    wobble(lines, amount, scale, NOISE_STEP).map((l) => simplifyLines(l, SHAPE_TOLERANCE));
+    wobble(lines, amount, scale, NOISE_STEP, mirror).map((l) => simplifyLines(l, SHAPE_TOLERANCE));
   if (p.kind === 'shape')
     return {
       ...p,
@@ -348,7 +357,24 @@ export function processItem(item: DoodleItem, s: DoodleSettings, rough = true): 
   const own = itemSettings(item, s);
   const p = processClean(item, s, own);
   const noise = rough ? Math.min(Math.max(own.noise ?? 0, 0), MAX_DOODLE_NOISE) : 0;
-  return p && noise > 0 ? roughen(p, noise) : p;
+  if (!p || noise <= 0) return p;
+  return roughen(p, noise, own.mirrorNoise ? itemMirror(item) : undefined);
+}
+
+/**
+ * The line an item was mirrored in: a stroke's own, or the one all of a combined shape's
+ * strokes share (none if they differ).
+ */
+export function itemMirror(item: DoodleItem): MirrorLine | undefined {
+  const lines = itemStrokes(item).map((s) => s.mirror);
+  const [m] = lines;
+  if (!m) return undefined;
+  const same = (l: MirrorLine | undefined) =>
+    !!l &&
+    Math.abs(l.center.x - m.center.x) < 1e-6 &&
+    Math.abs(l.center.y - m.center.y) < 1e-6 &&
+    Math.abs(l.angle - m.angle) < 1e-6;
+  return lines.every(same) ? m : undefined;
 }
 
 /** `processItem` without the noise. */
@@ -371,7 +397,15 @@ export function itemStrokes(item: DoodleItem): DoodleStroke[] {
 /** The same item, moved. */
 export function moveItem(item: DoodleItem, dx: number, dy: number): DoodleItem {
   if (isDoodleShape(item)) return { ...item, items: item.items.map((i) => moveItem(i, dx, dy)) };
-  return { ...item, points: item.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) };
+  // Its mirror line goes with it, so a mirrored pair moved together still matches.
+  const { mirror } = item;
+  return {
+    ...item,
+    points: item.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+    ...(mirror
+      ? { mirror: { ...mirror, center: { x: mirror.center.x + dx, y: mirror.center.y + dy } } }
+      : {}),
+  };
 }
 
 const f = (n: number) => String(Math.round(n * 1000) / 1000);

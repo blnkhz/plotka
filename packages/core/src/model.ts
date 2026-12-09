@@ -173,6 +173,8 @@ export type Layer = {
   text?: TextItem;
   /** A doodle's layer: the id of its `DoodleLayerItem`, so it can be edited again. */
   doodle?: string;
+  /** A maze's layer: the id of its `MazeLayerItem`, and whether it's the walls or the solution. */
+  maze?: { id: string; part: 'walls' | 'solution' };
   /** A duplicate of a layer from the file: the id of that layer. */
   copyOf?: string;
 };

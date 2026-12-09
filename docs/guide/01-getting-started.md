@@ -8,7 +8,7 @@ fills, check the preview, and plot over USB.
 A start screen shows an example plot and ways to begin: **Open…**, **Doodle…**, **+ Text**, or
 one of your recent files. With a new plotter, **Plot the calibration sheet: A4** (or
 **Letter**) opens a test page to check it with (see
-[Calibration sheet](09-machine.md#calibration-sheet)) and shows the Machine tab, ready to
+[Calibration sheet](10-machine.md#calibration-sheet)) and shows the Machine tab, ready to
 connect. Press Esc or click outside it to go straight to the app. Untick
 **Show at start** to skip it next time.
 
@@ -17,8 +17,9 @@ connect. Press Esc or click outside it to go straight to the app. Untick
 - **Toolbar** (top): Open, Save, Undo / Redo, Help, the file name, and a summary of the
   plot: number of paths, how far the pen draws, how far it travels with the pen up, and the
   estimated time.
-- **Left panel**: **Add doodle…** to draw by hand (each doodle is a layer), the layers of your
-  artwork, and the transforms (Tile, Tessellate and the rest).
+- **Left panel**: **Add doodle…** to draw by hand (each doodle is a layer), **Add maze…** to make
+  a labyrinth (see [Mazes](08-mazes.md)), the layers of your artwork, and the transforms (Tile,
+  Tessellate and the rest).
 - **Preview** (middle): exactly what the pen will draw, on the paper.
 - **Right panel**: four tabs. **Page** (paper and placement), **Fill** (fills and passes for the
   selected layer), **Machine** (connecting and moving the plotter) and **Plot** (starting a plot,
@@ -48,7 +49,7 @@ preview stays white (or nearly) in every theme, so the preview still looks like 
 7. **Plot**: in the **Plot** tab, click **Start plot**. Pause any time with **Pause**, the
    Space bar or the button on the plotter.
 
-Save your work with **Save** (⌘S). See [Projects and undo](12-projects.md).
+Save your work with **Save** (⌘S). See [Projects and undo](13-projects.md).
 
 ## Without a plotter
 

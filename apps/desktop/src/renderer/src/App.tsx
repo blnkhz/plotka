@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { DoodlePad } from './components/DoodlePad';
 import { ImagePad } from './components/ImagePad';
 import { ModelPad } from './components/ModelPad';
+import { MazePad } from './components/MazePad';
 import { HelpPanel } from './components/HelpPanel';
 import { Splash, splashAtStart } from './components/Splash';
 import { AutoReload } from './components/AutoReload';
@@ -22,7 +23,7 @@ import { fmtDistance } from './lib/format';
 import { isMac, keyText } from './lib/keys';
 import { useProcessed, useProcessing } from './lib/useProcessed';
 import { fmtDuration } from './lib/format';
-import { useStore, selectedDoodle } from './store';
+import { useStore, selectedDoodle, selectedMaze } from './store';
 import styles from './App.module.css';
 
 export function App() {
@@ -30,6 +31,7 @@ export function App() {
   const doodleOpen = useStore((s) => s.doodle.open);
   const imageOpen = useStore((s) => s.image.open);
   const modelOpen = useStore((s) => s.model.open);
+  const mazeOpen = useStore((s) => s.maze.open);
   const helpOpen = useStore((s) => s.help.open);
   const [splash, setSplash] = useState(splashAtStart);
   // Artwork arriving another way (Finder, a drop, a menu) closes it too.
@@ -87,6 +89,7 @@ export function App() {
       {doodleOpen && <DoodlePad />}
       {imageOpen && <ImagePad />}
       {modelOpen && <ModelPad />}
+      {mazeOpen && <MazePad />}
       {helpOpen && <HelpPanel />}
       {splash && <Splash onClose={() => setSplash(false)} />}
     </div>
@@ -101,25 +104,35 @@ function DoodleButton() {
   const setImage = useStore((s) => s.setImage);
   const hasModel = useStore((s) => s.model.bytes !== null);
   const setModel = useStore((s) => s.setModel);
+  const onMaze = useStore(selectedMaze);
   return (
     <div className={styles.doodle}>
-      <button
-        onClick={() => {
-          const s = useStore.getState();
-          if (onLayer) s.editDoodle(onLayer.id);
-          else s.openDoodle();
-        }}
-        title={
-          hasDrawing
-            ? 'Change the doodle on the selected layer'
-            : onLayer
-              ? 'Draw on the selected layer'
-              : 'Draw something, as a layer of its own'
-        }
-      >
-        <span aria-hidden="true">✎</span>
-        {hasDrawing ? 'Edit doodle…' : 'Add doodle…'}
-      </button>
+      <div className={styles.makers}>
+        <button
+          onClick={() => {
+            const s = useStore.getState();
+            if (onLayer) s.editDoodle(onLayer.id);
+            else s.openDoodle();
+          }}
+          title={
+            hasDrawing
+              ? 'Change the doodle on the selected layer'
+              : onLayer
+                ? 'Draw on the selected layer'
+                : 'Draw something, as a layer of its own'
+          }
+        >
+          <span aria-hidden="true">✎</span>
+          {hasDrawing ? 'Edit doodle…' : 'Add doodle…'}
+        </button>
+        <button
+          onClick={() => useStore.getState().openMaze(onMaze?.id)}
+          title={onMaze ? 'Change the selected maze' : 'Make a maze, as layers of its own'}
+        >
+          <span aria-hidden="true">▦</span>
+          {onMaze ? 'Edit maze…' : 'Add maze…'}
+        </button>
+      </div>
       {hasImage && (
         <button
           className={styles.secondary}
@@ -246,8 +259,11 @@ async function menuAction(
         const s = useStore.getState();
         return action === 'undo' ? s.doodleUndo() : s.doodleRedo();
       }
-      // The image and 3D pads have no undo; don't change the project behind them.
-      if (useStore.getState().image.open || useStore.getState().model.open) return;
+      // The image, 3D and maze pads have no undo; don't change the project behind them.
+      {
+        const s = useStore.getState();
+        if (s.image.open || s.model.open || s.maze.open) return;
+      }
       return action === 'undo' ? undo() : redo();
   }
 }

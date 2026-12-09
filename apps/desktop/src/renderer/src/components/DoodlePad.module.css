@@ -150,3 +150,11 @@
     animation: none;
   }
 }
+
+/* Join and Mirror: one above the other, apart from the buttons above them. */
+.toggles {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 12px;
+}

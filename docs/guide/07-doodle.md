@@ -12,6 +12,37 @@ left panel. Each doodle is a layer of its own.
 - **Undo** / **Redo** (⌘Z / ⇧⌘Z) and **Clear**. Every change can be undone: strokes, erasing,
   clearing and combining.
 - **Artboard**: the size of the drawing area in mm.
+- **Join strokes that meet** (on by default): a stroke that starts or ends within 3 mm of an
+  open stroke's end joins it, so you can draw an outline in several strokes. When the last one
+  meets the start, the outline closes and can be filled. Placed shapes, combined shapes and
+  closed strokes don't join. To join two loose ends you drew earlier, draw a short stroke
+  between them, and **Undo** splits the last stroke off again. Untick it for lines that should
+  touch without joining, like spokes drawn from one point.
+
+## Mirror
+
+Tick **Mirror** under the tools to draw symmetrically. A dashed line appears through the middle
+of the artboard, and everything you draw is mirrored in it as you draw. To turn the line, drag
+either of its round handles (hold ⇧ for 15° steps) or type an **Angle**: 90° is upright, 0° is
+level.
+
+- A stroke that ends on the line joins its reflection there, and the two become one line.
+- A stroke that starts and ends on the line becomes a closed shape with its reflection. Draw
+  half a heart against the line and you get a whole heart to fill or combine. An end within
+  about 3 mm of the line counts as on it.
+- With **Join strokes that meet** on, a stroke and its reflection also join the strokes they
+  meet, so a symmetric outline can take several strokes too.
+- **Noise** is mirrored as well: the two halves wobble as each other's reflections and stay
+  joined on the line. Once you've drawn something with the mirror on, a **Mirror the noise**
+  checkbox appears under **Noise**; untick it to let each side wobble its own way. Like the other
+  **Vectors** settings, it can apply to the selected shapes only.
+- Placed shapes are mirrored, and both copies are selected, ready to merge. A shape sitting
+  evenly across the line isn't doubled.
+
+When you finish a stroke, its reflection becomes a stroke of its own. Turning the line or
+switching **Mirror** off changes only what you draw next, and each half can be erased or moved
+by itself. A stroke that crosses the line overlaps its reflection but stays a separate line:
+only ends that touch the line are joined.
 
 ## Basic shapes
 

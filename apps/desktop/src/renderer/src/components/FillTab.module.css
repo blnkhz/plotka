@@ -51,3 +51,14 @@
 .nib input[type='number'] {
   width: 4.5em;
 }
+
+/* The fill settings, greyed out as a whole for layers that can't be filled (mazes). */
+.fillSettings {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.fillSettings:disabled {
+  opacity: 0.45;
+}
